@@ -16,7 +16,9 @@
     "verify": "npm run build && node backend/test/browser.mjs && node backend/test/organization-browser.mjs && node backend/test/collaboration-browser.mjs && node backend/test/special-browser.mjs && node backend/test/management-browser.mjs && node backend/test/tenders-browser.mjs && node backend/test/connectors-browser.mjs && node backend/test/demo-browser.mjs",
     "verify:independence": "bash verify/standalone/independence.sh",
     "verify:restore": "bash verify/standalone/attachments.sh --restore",
-    "demo": "npm run build && node scripts/demo.mjs"
+    "demo": "npm run build && node scripts/demo.mjs",
+    "mcp:setup": "npm --prefix mcp ci",
+    "mcp:test": "npm run build && npm --prefix mcp test"
   },
   "license": "MIT"
 }

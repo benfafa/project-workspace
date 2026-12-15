@@ -2,6 +2,8 @@
 
 # Project Workspace · 独立项目工作台
 
+[连接 AI 助手](docs/MCP.md) · v0.3 开发版支持通过 MCP 查询项目、录入任务和登记工时草稿。
+
 [![CI](https://github.com/benfafa/project-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/benfafa/project-workspace/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-176b55)](LICENSE)
 [English](README.en.md) · [下载 v0.2.0](https://github.com/benfafa/project-workspace/releases/tag/v0.2.0) · [Docker 镜像部署](docs/IMAGES.md) · [参与开发](CONTRIBUTING.md) · [安全反馈](SECURITY.md)

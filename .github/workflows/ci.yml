@@ -33,5 +33,7 @@ jobs:
       - run: npm run verify:independence
       - run: npm run check
       - run: npm test
+      - run: npm run mcp:setup
+      - run: npm --prefix mcp test
       - run: npm run verify
       - run: npm run verify:restore

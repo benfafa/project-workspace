@@ -1,5 +1,7 @@
 # Project Workspace
 
+[Connect an AI assistant via MCP](docs/MCP.md) · Optional in v0.3 development builds. Read-only by default. Setup guide in Chinese.
+
 [中文](README.md) · [Contributing](CONTRIBUTING.md) · [Report a vulnerability privately](https://github.com/benfafa/project-workspace/security/advisories/new)
 
 A self-hosted, single-workspace project management app with a Chinese interface. Built with TypeScript, Fastify, PostgreSQL and vanilla JavaScript. Plan milestones, assign tasks, review timesheets, track costs and manage defects from the first failed test through retesting.

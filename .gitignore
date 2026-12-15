@@ -18,3 +18,7 @@ uploads/
 playwright-report/
 test-results/
 *.tar.gz
+
+.codex/config.toml
+.project-workspace-mcp/
+*.mcp-session.json
