@@ -19,9 +19,9 @@ type Query=Record<string,string|undefined>;
 async function visible(db:Pool,user:Actor,kind='all'){
   const can=(key:string)=>user.actions.includes(key);
   const [projects,tasks,affairs,requirements,documents,knowledge,announcements,weeklyReports]=await Promise.all([
-    (kind==='project'||kind==='all')&&can('project:view')?listProjects(db,user):[],
-    (kind==='task'||kind==='schedule'||kind==='all')&&can('task:view')&&can('project:view')?listTasks(db,user):[],
-    (kind==='affair'||kind==='schedule'||kind==='all')&&can('affair:view')?listAffairs(db,user):[],
+    (kind==='dashboard'||kind==='project'||kind==='all')&&can('project:view')?listProjects(db,user):[],
+    (kind==='dashboard'||kind==='task'||kind==='schedule'||kind==='all')&&can('task:view')&&can('project:view')?listTasks(db,user):[],
+    (kind==='dashboard'||kind==='affair'||kind==='schedule'||kind==='all')&&can('affair:view')?listAffairs(db,user):[],
     (kind==='requirement'||kind==='all')&&can('requirement:view')&&can('project:view')?listRequirements(db,user):[],
     (kind==='document'||kind==='all')&&can('document:view')?listDocuments(db,user):[],
     (kind==='knowledge'||kind==='all')&&can('knowledge:view')?listKnowledge(db,user):[],
@@ -88,11 +88,22 @@ export async function registerQueries(app:FastifyInstance,pool:Pool) {
   app.get('/api/v1/team-schedule',async req=>ok(await schedule(pool,req.actor,req.query as Query)));
   app.get('/api/v1/reports/dashboard',async req=>{
     const [{projects,tasks,affairs}, unreadNotifications, pendingApprovals]=await Promise.all([
-      visible(pool,req.actor,'all'),
+      visible(pool,req.actor,'dashboard'),
       countUnreadNotifications(pool,req.actor.memberId),
       countPendingApprovals(pool,req.actor.memberId)
     ]);
+    const counts=new Map<string,{total:number,done:number}>();
+    for(const task of tasks){
+      const row=counts.get(task.projectId)??{total:0,done:0};
+      row.total++;
+      if(task.status==='completed')row.done++;
+      counts.set(task.projectId,row);
+    }
+    const delivery=req.actor.menus.includes('projects')&&req.actor.menus.includes('tasks')
+      ?projects.filter(p=>counts.has(p.id)).map(p=>({id:p.id,name:p.name,...counts.get(p.id)!}))
+        .sort((a,b)=>(b.total-b.done)-(a.total-a.done)).slice(0,5):[];
     return ok({
+      delivery,
       totalProjects:projects.length,totalTasks:tasks.length,
       completedTasks:tasks.filter(t=>t.status==='completed').length,
       runningProjects:projects.filter(p=>!['archived','paused','completed'].includes(p.status)).length,

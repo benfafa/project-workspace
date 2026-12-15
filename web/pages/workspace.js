@@ -1,4 +1,4 @@
-import {esc,head,empty,link,panel,metrics,input,filters,filter,query,range,state,tasks,affairs,priorities,dictionary,tabs} from '../core.js';
+import {today,esc,head,empty,link,panel,input,filters,filter,query,range,state,tasks,affairs,priorities,dictionary,tabs} from '../core.js';
 
 function workList(ctx,list,personal=false) {
   const taskLabels=dictionary(ctx,'task-status',tasks),affairLabels=dictionary(ctx,'affair-status',affairs);
@@ -10,7 +10,7 @@ function workList(ctx,list,personal=false) {
 
 async function mine(ctx) {
   return Promise.all([
-    ctx.can('task:view') && ctx.has('tasks')? ctx.api.get('/tasks?scope=mine'):[],
+    ctx.can('project:view') && ctx.can('task:view') && ctx.has('tasks')? ctx.api.get('/tasks?scope=mine'):[],
     ctx.can('affair:view') && ctx.has('my-affairs')? ctx.api.get('/affairs?scope=mine'):[]
   ]);
 }
@@ -26,13 +26,29 @@ export async function dashboard(ctx) {
       <p>${manage?'在团队管理中创建部门和成员，再将成员加入项目，开始分配任务。':owner?'创建项目后可邀请成员加入并安排工作。':'请联系项目负责人将你加入项目。'}</p>
       <div class="row-actions">${manage?link('team','团队管理','button'):''}${owner?link('projects','项目管理','button primary'):''}</div></section>`;
   }
-  return head('总览看板',`${ctx.user.name}，以下是你可见的工作进展。`,
+  const day=today();
+  const due=t=>t.due||t.endDate||'9999-12-31';
+  myTasks.sort((a,b)=>due(a).localeCompare(due(b)));
+  const overdue=myTasks.filter(t=>due(t)<day).length;
+  const todayCount=myTasks.filter(t=>due(t)===day).length;
+  const rate=summary.totalTasks?Math.round(summary.completedTasks/summary.totalTasks*100):0;
+  const projects=summary.delivery.map(p=>`<a class="delivery" href="#/project-detail/${esc(p.id)}">
+    <strong>${esc(p.name)}</strong><span>${p.done} / ${p.total}</span>
+    <progress aria-label="已完成任务" value="${p.done}" max="${p.total}"></progress></a>`).join('');
+  return head('总览看板',`${ctx.user.name} · ${day} · 星期${'日一二三四五六'[new Date().getDay()]}`,
     (ctx.has('notifications')?link('notifications',`通知（${summary.unreadNotifications||0}）`,'button'):'')+
     (ctx.has('approvals')?link('approvals?tab=pending',`待审批（${summary.pendingApprovals||0}）`,'button'):'')+
     (ctx.has('team-schedule')?link('team-schedule','查看排期','button'):''))+
-    metrics([['项目总数',summary.totalProjects],['进行中项目',summary.runningProjects],['任务总数',summary.totalTasks],['已完成任务',summary.completedTasks],['待我审批',summary.pendingApprovals||0],['未读通知',summary.unreadNotifications||0]])+intro+
-    `<div class="dual">${ctx.has('tasks')&&ctx.can('task:view')?panel('我的待办 · '+myTasks.length,workList(ctx,myTasks.slice(0,8)),link('mobile-work','全部待办')):''}
-    ${ctx.has('my-affairs')&&ctx.can('affair:view')?panel('未完成事务 · '+open.length,workList(ctx,open.slice(0,8),true),link('my-affairs','全部事务')):''}</div>`;
+    intro+`<section class="pulse">
+      <div><small>进行中项目</small><strong>${summary.runningProjects}</strong><span>共 ${summary.totalProjects} 个项目</span></div>
+      <div><small>任务完成率</small><strong>${summary.totalTasks?rate+'%':'—'}</strong><span>已完成 ${summary.completedTasks} / ${summary.totalTasks}</span></div>
+      <div><small>我的待办</small><strong>${myTasks.length}</strong><span>今天截止 ${todayCount} 项</span></div>
+      <div><small>我的逾期任务</small><strong class="${overdue?'overdue':''}">${overdue}</strong><span>未设截止日 ${myTasks.filter(t=>!t.due&&!t.endDate).length} 项</span></div>
+    </section><div class="desk">
+    ${ctx.has('tasks')&&ctx.can('task:view')?panel('我的待办 · '+myTasks.length,workList(ctx,myTasks.slice(0,8)),ctx.has('mobile-work')?link('mobile-work','全部待办'):link('tasks','任务看板')):''}
+    <div>${projects?panel('项目进度 · 已完成任务',projects,link('projects','全部项目')):''}
+    ${ctx.has('my-affairs')&&ctx.can('affair:view')?panel('未完成事务 · '+open.length,workList(ctx,open.slice(0,8),true),link('my-affairs','全部事务')):''}</div></div>`;
+
 }
 export async function myWork(ctx) {
   const [assigned,personal]=await mine(ctx);

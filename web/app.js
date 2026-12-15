@@ -52,7 +52,9 @@ const routes = new Map([
 const app=document.querySelector('#app');
 const editor=document.querySelector('#editor');
 let active;
-const logo=`<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#386ee7"/><path fill="white" d="M6 7h20v4H6z M13 13h5v13h-5z"/><path fill="#82e8d5" d="M20 13h6v4h-6z"/></svg>`;
+const logo=`<svg viewBox="0 0 80 80" width="36" height="36" aria-hidden="true"><rect width="80" height="80" rx="19" fill="#183263"/><path d="M18 21H62M18 40H40M18 59H30" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M43 54L50 61L66 41" fill="none" stroke="#54e4bd" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+let compact=false;
+
 function login(message='') {
   active?.abort();
   editor.close();
@@ -109,16 +111,17 @@ function shell(ctx,title,current) {
     const [label,,category,icon]=routes.get(id);
     if(!category || !ctx.has(id))continue;
     if(group!==category){group=category;nav+=`<div class="nav-label">${category}</div>`;}
-    nav+=`<a class="nav-item${current===id?' active':''}" data-route="${id}" href="#/${id}" ${current===id?'aria-current="page"':''}>
+    nav+=`<a title="${esc(ctx.me.menuLabels?.[id]||label)}" class="nav-item${current===id?' active':''}" data-route="${id}" href="#/${id}" ${current===id?'aria-current="page"':''}>
        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icon}"/></svg><span>${esc(ctx.me.menuLabels?.[id]||label)}</span></a>`;
   }
   const {user,scope,settings}=ctx.me;
-  return `<div class="app-shell"><aside class="sidebar" id="navigation">
+  return `<div class="app-shell ${compact?'compact':''}"><aside class="sidebar" id="navigation">
     <div class="brand">${logo}<div class="brand-copy"><div class="brand-title">${esc(settings?.workspaceName||'协作空间')}</div><span class="brand-sub">项目工作台</span></div></div>
     ${nav}<footer class="sidebar-foot"><div class="profile"><div class="avatar">${esc(user.name[0])}</div><div><div class="profile-name">${esc(user.name)}</div><div class="profile-role">${esc(user.roleName)} · ${esc(scopes[scope])}</div></div></div>
     <div class="foot-links"><button class="link" data-action="password">修改密码</button><button id="logout" class="link" data-action="logout">退出登录</button></div></footer>
     </aside><button class="nav-shade" aria-label="收起菜单" data-action="navigation"></button>
     <section class="workspace"><header class="topbar"><div class="breadcrumbs">
+      <button class="rail-toggle icon-button" data-action="rail" aria-label="切换侧栏" aria-controls="navigation" aria-expanded="${!compact}">☰</button>
       <button class="menu-toggle icon-button" aria-label="打开菜单" aria-controls="navigation" data-action="navigation">☰</button>
       <span class="crumb-home">${ctx.has('dashboard')?link('dashboard','工作台'):'工作台'}　/　</span>
       ${current!==ctx.route&&routes.has(current)?link(current,ctx.me.menuLabels?.[current]||routes.get(current)[0])+' / ':''}<strong>${esc(title)}</strong></div>
@@ -178,6 +181,10 @@ async function render() {
   ctx.root=root;
   Object.assign(ctx.actions,{
     refresh:render,password:()=>password(ctx),
+    rail:()=>{
+      compact=app.querySelector('.app-shell').classList.toggle('compact');
+      app.querySelector('.rail-toggle').setAttribute('aria-expanded',String(!compact));
+    },
     navigation:()=>app.classList.toggle('nav-open'),
     logout:async()=>{await ctx.api.post('/auth/logout'); login();}
   });

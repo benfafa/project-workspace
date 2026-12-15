@@ -76,6 +76,7 @@ test('隔离环境 · 新建到恢复',async t=>{
     assert.deepEqual(await stranger('GET','/projects'),[]);
     assert.equal((await stranger('GET','/search?q='+encodeURIComponent('跨月'))).total,0);
     assert.equal((await stranger('GET','/reports/dashboard')).totalTasks,0);
+    assert.deepEqual((await stranger('GET','/reports/dashboard')).delivery,[]);
     assert.deepEqual((await stranger('GET','/team-schedule?from=2028-02-29&to=2028-03-01')).groups,[]);
     assert.equal((await user('GET','/search?q='+encodeURIComponent('跨月'))).results[0].id,task.id);
   });
@@ -115,6 +116,7 @@ test('隔离环境 · 新建到恢复',async t=>{
     assert.deepEqual(a.participantIds,[leader.id]);assert.equal(a.actualHours,1.25);
     await user('POST',path,{projectId:project.id},409);
     assert.equal((await user('GET','/reports/dashboard')).totalTasks,2);
+    assert.equal((await user('GET','/reports/dashboard')).delivery[0].total,2);
     const entries=(await pool.query('SELECT * FROM time_entries')).rows;
     assert.equal(entries.length,1);assert.equal(entries[0].source_affair_id,affair.id);
     assert.equal(entries[0].task_id,a.id);assert.equal(entries[0].affair_id,null);

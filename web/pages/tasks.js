@@ -293,8 +293,8 @@ function board(ctx,items) {
         <div class="list-card-top">${state(t.priority,priority)}<span class="subtle">${esc(levels[t.level])}</span></div>
         <a href="#/${detail(t.id)}" class="card-title" draggable="false">${esc(t.title)}</a>
         <div class="list-card-meta">${esc(t.projectName)}${t.tag?'　·　'+esc(t.tag):''}</div>
-        <div class="task-owner"><span>${esc(t.assignee||'未分配')}</span>${state(t.status,status)}</div>
-        <progress value="${esc(t.progress)}" max="100"></progress>
+        <div class="task-owner"><span class="owner-name"><b aria-hidden="true">${esc(Array.from(t.assignee||"·")[0])}</b>${esc(t.assignee||'未分配')}</span>${state(t.status,status)}</div>
+        <progress aria-label="任务进度" value="${esc(t.progress)}" max="100"></progress>
         <div class="task-owner subtle"><span class="${late?'overdue':''}">${deadline?(late?'已逾期 · ':'截止 ')+esc(deadline):'未设截止日期'}</span><span>${esc(t.progress)}%</span></div>
         ${taskTools(ctx,t)}
       </article>`;

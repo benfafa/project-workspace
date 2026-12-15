@@ -77,6 +77,14 @@ try {
   const {scheduleFlow}=await import('./schedule-browser.mjs');
   await scheduleFlow(pm,member,base,result);
   console.log('排期与事务转换通过');
+  await pm.goto(base+'/#/dashboard');
+  await pm.locator('.delivery').first().waitFor();
+  await pm.click('.rail-toggle');
+  assert.equal(await pm.locator('.rail-toggle').getAttribute('aria-expanded'),'false');
+  await pm.click('.rail-toggle');
+  await pm.setViewportSize({width:390,height:844});
+  assert.ok(await pm.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await pm.setViewportSize({width:1440,height:920});
   if(process.env.DOC_SCREENSHOTS==='1'){
     for(const route of ['dashboard','tasks']){
       await pm.goto(base+'/#/'+route);
