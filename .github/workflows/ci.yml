@@ -20,6 +20,10 @@ jobs:
       - name: Prepare PostgreSQL and Chrome
         run: |
           if ! test -x /usr/lib/postgresql/17/bin/initdb; then
+            curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /tmp/pgdg.asc
+            test "$(gpg --show-keys --with-colons /tmp/pgdg.asc | awk -F: '/^fpr:/{print $10;exit}')" = B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8
+            sudo install -m 644 /tmp/pgdg.asc /usr/share/keyrings/pgdg.asc
+            echo "deb [signed-by=/usr/share/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
             sudo apt-get update
             sudo apt-get install -y postgresql-17
           fi
