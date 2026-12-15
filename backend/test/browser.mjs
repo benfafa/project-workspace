@@ -77,6 +77,14 @@ try {
   const {scheduleFlow}=await import('./schedule-browser.mjs');
   await scheduleFlow(pm,member,base,result);
   console.log('排期与事务转换通过');
+  if(process.env.DOC_SCREENSHOTS==='1'){
+    for(const route of ['dashboard','tasks']){
+      await pm.goto(base+'/#/'+route);
+      await pm.locator('[data-route="'+route+'"].active').waitFor({state:'attached'});
+      await pm.waitForLoadState('networkidle');
+      await pm.screenshot({path:'docs/images/'+route+'.png',animations:'disabled',style:'.toast { visibility: hidden }'});
+    }
+  }
   await member.setViewportSize({width:390,height:844});
   for(const route of ['mobile-work','my-affairs','tasks']){
     await member.goto(base+'/#/'+route);

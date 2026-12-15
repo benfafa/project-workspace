@@ -1,8 +1,32 @@
-# 独立项目工作台
+<img src="docs/images/mark.svg" width="68" alt="Project Workspace">
 
-单工作区 Web 应用。Node.js 22、TypeScript、Fastify、PostgreSQL 17，浏览器使用原生 JavaScript。应用只发布 `web/` 和 `backend/` 的运行文件。首次迁移仅预置角色、权限、菜单、字典和设置，成员、账号与业务表为空。无需配置 TeamPM 或导入旧数据。
+# Project Workspace · 独立项目工作台
 
-当前覆盖组织、账号、角色、系统配置、工作项字段、项目、里程碑、版本、任务、排期、个人事务、工时审批、搜索和总览。M3 已增加需求评审、周报、通知、文档附件、PRD、知识、公告和评价，详见[M3 验收记录](docs/M3-ACCEPTANCE.md)。M4 和 M5 增加了测试与缺陷管理、成本与资源报表、组合和模板、标书、脑图、事件自动化与可选外部服务。见[M4/M5 使用与验收说明](docs/M4-M5-ACCEPTANCE.md)和[集成设置](docs/CONNECTORS.md)。
+[![CI](https://github.com/benfafa/project-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/benfafa/project-workspace/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-176b55)](LICENSE)
+[English](README.en.md) · [容器部署](#容器试点) · [参与开发](CONTRIBUTING.md) · [安全反馈](SECURITY.md)
+
+为团队自托管的项目管理系统。项目经理可以拆分里程碑、安排成员和跟踪交付，成员可以在看板上更新任务、提交工时、复测缺陷。管理员可单独授权成本查看权限。
+
+![项目经理的任务看板，展示派发、进行中和验收状态](docs/images/tasks.png)
+
+## 能用它做什么
+
+| 场景 | 功能 |
+| --- | --- |
+| 计划与交付 | 项目模板、任务分解、里程碑、团队排期、资源负载 |
+| 研发与协作 | 需求评审、测试计划、缺陷复测、周报、文档、知识库 |
+| 经营管理 | 工时审批、费率、成本对账、预算、项目组合、标书和脑图 |
+| 系统管理 | 角色授权、离职交接、操作审计、可选企业微信、AI 和 Webhook |
+
+<details>
+<summary>查看总览看板</summary>
+
+![演示项目的任务汇总与待办](docs/images/dashboard.png)
+
+</details>
+
+截图来自浏览器测试的临时数据。首次启动为空工作区，没有默认账号。外部集成默认关闭。[协作模块](docs/M3-ACCEPTANCE.md) · [专项管理](docs/M4-M5-ACCEPTANCE.md) · [集成设置](docs/CONNECTORS.md)
 
 ## 本机从空库启动
 

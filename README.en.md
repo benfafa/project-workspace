@@ -1,0 +1,42 @@
+# Project Workspace
+
+[中文](README.md) · [Contributing](CONTRIBUTING.md) · [Report a vulnerability privately](https://github.com/benfafa/project-workspace/security/advisories/new)
+
+A self-hosted, single-workspace project management app with a Chinese interface. Built with TypeScript, Fastify, PostgreSQL and vanilla JavaScript. Plan milestones, assign tasks, review timesheets, track costs and manage defects from the first failed test through retesting.
+
+![Task board with synthetic test data](docs/images/tasks.png)
+
+## Run locally
+
+Use Node.js 22, npm and PostgreSQL 17 on Linux or macOS as a non-root user. Put initdb, pg_ctl and psql on your PATH. The following commands create a private local database.
+
+```sh
+git clone https://github.com/benfafa/project-workspace.git
+cd project-workspace
+unset DATABASE_URL
+npm run setup
+npm run admin -- operator Administrator
+npm start
+```
+
+Enter a password twice when prompted. Open [the local workspace](http://127.0.0.1:4273) and sign in as operator. There are no default users or demo records. External integrations are disabled by default.
+
+## Try Docker Compose locally
+
+From the repository root, use a new project and save the generated database password securely for subsequent starts.
+
+```sh
+export COMPOSE_FILE=deploy/standalone/compose.yaml
+export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+export COOKIE_SECURE=0
+docker compose up -d --build --wait
+docker compose exec app node dist/cli.js admin operator Administrator
+```
+
+Use secure cookies and HTTPS for deployment. Set APP_ORIGIN to the public origin. Store backups of both the database and uploads off-host. See the [operations guide in Chinese](docs/M6-OPS.md).
+
+## Tests
+
+Run `npm --prefix backend ci`, then `npm test` for isolated PostgreSQL tests. Use `npm run verify` with CHROME_PATH set to a Chrome executable for browser tests. The Compose recovery drill runs with `npm run verify:restore`.
+
+[MIT License](LICENSE)
