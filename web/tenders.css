@@ -1,0 +1,46 @@
+/* Project tender documents and evidence history */
+.tender-file { display:grid; gap:6px; margin:0 0 16px; color:var(--muted); font-size:12px; }
+.tender-file input { color:var(--ink); width:100%; }
+.tender-files { display:grid; padding:0; margin:0; list-style:none; }
+.tender-files li { padding:12px 16px; border-bottom:1px solid var(--line-soft); overflow-wrap:anywhere; }
+.tender-files li:last-child { border-bottom:0; }
+.tender-files .link { text-align:left; overflow-wrap:anywhere; }
+.tender-record { padding:12px 16px; border-bottom:1px solid var(--line-soft); overflow-wrap:anywhere; }
+.tender-record summary { cursor:pointer; }
+.tender-record[open] summary,.tender-record[open] .table-wrap { margin-bottom:12px; }
+.tender-result { display:grid; gap:12px; margin-top:12px; }
+.tender-result .detail-desc { font-size:13px; margin-top:4px; color:var(--muted); }
+.tender-criteria fieldset { padding:12px; }
+.tender-criteria .link { font-size:12px; }
+.tender-criteria .field { margin-bottom:6px; }
+
+/* A horizontal tree uses actual nested nodes. Connector lines follow each branch. */
+.map-canvas { max-height:65vh; min-height:210px; overflow:auto; background:radial-gradient(#d4dae4 1px,transparent 1px) 0 0 / 16px 16px var(--surface-soft); }
+.tender-tree,.tender-tree ul { list-style:none; margin:0; padding:0; position:relative; width:max-content; }
+.tender-tree { padding:24px; }
+.tender-tree li { display:flex; position:relative; align-items:center; padding-block:6px; }
+.tender-tree ul { padding-left:26px; }
+.tender-tree ul li { padding-left:24px; }
+.tender-tree ul::before,.tender-tree ul li::before,.tender-tree ul li::after {
+  content:''; position:absolute; left:0; top:50%; width:26px; height:1px; background:#99afcd;
+}
+.tender-tree ul li::before { width:24px; }
+.tender-tree ul li::after { top:0; width:1px; height:100%; }
+.tender-tree ul li:first-child::after { top:50%; height:50%; }
+.tender-tree ul li:last-child::after { height:50%; }
+.tender-tree ul li:only-child::after { display:none; }
+.map-node { display:grid; gap:4px; min-width:76px; max-width:220px; background:#fff; border:1px solid #aac0db; color:var(--ink); text-align:left;
+  padding:8px 12px; border-radius:6px; overflow-wrap:anywhere; }
+.map-node span { font-size:13px; font-weight:600; }
+.map-node small { font-size:12px; opacity:.85; white-space:pre-wrap; }
+.tender-tree>li>.map-node { background:var(--blue); border-color:var(--blue); color:white; }
+.tender-tree>li>ul>li>.map-node { background:#eaf2ff; }
+button.map-node:hover,button.map-node[aria-pressed=true] { outline:2px solid var(--blue); outline-offset:3px; }
+.map-editor .map-canvas { min-height:145px; max-height:min(39vh,420px); margin:12px 0; border:1px solid var(--line); border-radius:6px; }
+.map-tools [data-operation=remove] { color:var(--red); }
+#editor:has(.map-editor) { width:min(980px,calc(100vw - 28px)); }
+@media(max-width:640px) {
+  .tender-tree { padding:15px; }
+  .map-node { max-width:140px; }
+  .map-tools .row-actions { gap:6px; }
+}

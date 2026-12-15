@@ -1,0 +1,26 @@
+{
+  "name": "independent-project-workspace",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "check": "tsc -p tsconfig.json --noEmit",
+    "migrate": "node dist/cli.js migrate",
+    "admin": "node dist/cli.js admin",
+    "start": "node dist/main.js",
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs"
+  },
+  "dependencies": {
+    "fastify": "^5.12.9",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
+    "playwright-core": "^1.66.0",
+    "typescript": "^5.9.3"
+  }
+}

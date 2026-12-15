@@ -1,0 +1,59 @@
+import {esc,head,empty,link,panel,metrics,input,filters,filter,query,range,state,tasks,affairs,priorities,dictionary,tabs} from '../core.js';
+
+function workList(ctx,list,personal=false) {
+  const taskLabels=dictionary(ctx,'task-status',tasks),affairLabels=dictionary(ctx,'affair-status',affairs);
+  if (!list.length) return empty(personal?'当前没有事务':'当前没有待办任务');
+  return `<div class="padded">${list.map(item=>`<a class="mobile-work-card" href="#/${personal?'my-affairs?id=':'task-detail/'}${esc(item.id)}">
+    <div class="mobile-work-card-head"><strong>${esc(item.title)}</strong>${state(item.status,personal?affairLabels:taskLabels)}</div>
+    <div class="mobile-work-card-meta">${esc(item.projectName||item.assigneeName)}　·　${esc(priorities[item.priority])}优先级　·　${range(item)}</div></a>`).join('')}</div>`;
+}
+
+async function mine(ctx) {
+  return Promise.all([
+    ctx.can('task:view') && ctx.has('tasks')? ctx.api.get('/tasks?scope=mine'):[],
+    ctx.can('affair:view') && ctx.has('my-affairs')? ctx.api.get('/affairs?scope=mine'):[]
+  ]);
+}
+export async function dashboard(ctx) {
+  const [summary,[assigned,personal]]=await Promise.all([ctx.api.get('/reports/dashboard'),mine(ctx)]);
+  const myTasks=assigned.filter(i=>i.status!=='completed');
+  const open=personal.filter(i=>i.status!=='done');
+  let intro='';
+  if(summary.totalProjects===0) {
+    const owner=ctx.can('project:create')&&ctx.has('projects');
+    const manage=ctx.can('member:create')&&ctx.has('team');
+    intro=`<section class="board blank"><h2>${owner?'开始第一个项目':'暂未加入任何项目'}</h2>
+      <p>${manage?'在团队管理中创建部门和成员，再将成员加入项目，开始分配任务。':owner?'创建项目后可邀请成员加入并安排工作。':'请联系项目负责人将你加入项目。'}</p>
+      <div class="row-actions">${manage?link('team','团队管理','button'):''}${owner?link('projects','项目管理','button primary'):''}</div></section>`;
+  }
+  return head('总览看板',`${ctx.user.name}，以下是你可见的工作进展。`,
+    (ctx.has('notifications')?link('notifications',`通知（${summary.unreadNotifications||0}）`,'button'):'')+
+    (ctx.has('approvals')?link('approvals?tab=pending',`待审批（${summary.pendingApprovals||0}）`,'button'):'')+
+    (ctx.has('team-schedule')?link('team-schedule','查看排期','button'):''))+
+    metrics([['项目总数',summary.totalProjects],['进行中项目',summary.runningProjects],['任务总数',summary.totalTasks],['已完成任务',summary.completedTasks],['待我审批',summary.pendingApprovals||0],['未读通知',summary.unreadNotifications||0]])+intro+
+    `<div class="dual">${ctx.has('tasks')&&ctx.can('task:view')?panel('我的待办 · '+myTasks.length,workList(ctx,myTasks.slice(0,8)),link('mobile-work','全部待办')):''}
+    ${ctx.has('my-affairs')&&ctx.can('affair:view')?panel('未完成事务 · '+open.length,workList(ctx,open.slice(0,8),true),link('my-affairs','全部事务')):''}</div>`;
+}
+export async function myWork(ctx) {
+  const [assigned,personal]=await mine(ctx);
+  const selected=ctx.q.tab || 'all';
+  const todo=assigned.filter(item=>item.status!=='completed');
+  const open=personal.filter(item=>item.status!=='done');
+  const links=[['tasks','任务看板'],['my-affairs','我的事务'],['team-schedule','团队排期']];
+  return head('我的工作','汇总我负责的任务和参与的事务')+
+    `<div class="mobile-work-actions">${links.filter(([id])=>ctx.has(id)).map(([id,title])=>link(id,title+'  →','mobile-work-action')).join('')}</div>`+
+    tabs([['mobile-work','待处理','all'],['mobile-work?tab=tasks','全部任务','tasks'],['mobile-work?tab=affairs','全部事务','affairs']],selected)+
+    (selected!=='affairs'&&ctx.has('tasks')?panel('任务',workList(ctx,selected==='tasks'?assigned:todo)):'')+
+    (selected!=='tasks'&&ctx.has('my-affairs')?panel('事务',workList(ctx,selected==='affairs'?personal:open,true)):'');
+}
+export async function search(ctx) {
+  const q=ctx.q.q?.trim()||'',type=ctx.q.type||'all';
+  const types={all:'全部',project:'项目',task:'任务',affair:'事务',requirement:'需求',document:'文档',knowledge:'知识',announcement:'公告',tender:'标书',mindmap:'脑图'};
+  const page=Math.max(1,Number.parseInt(ctx.q.page,10)||1);
+  const data=q?await ctx.api.get('/search?'+query({q,type,page})):{results:[],total:0};
+  const pages=Math.ceil(data.total/50);
+  return head('全局搜索',q?`共 ${data.total} 个结果`:'搜索你有权查看的工作内容')+
+    filters(input(q,'输入关键词')+filter('type','类型',types,type),'search')+
+    (data.results.length?`<section class="search-results">${data.results.map(i=>`<a class="search-result" href="${esc(i.route)}"><div class="search-result-main"><span class="search-result-type">${esc(types[i.type])}</span><strong>${esc(i.title)}</strong><p>${esc(i.summary)}</p></div><span class="search-result-arrow">→</span></a>`).join('')}</section>`:empty(q?'没有匹配的内容':'输入关键词开始搜索'))+
+    (pages>1||page>1?`<nav class="form-actions">${page>1?link(ctx.url({page:page-1}),'上一页','button'):''} 第 ${page} 页，共 ${pages} 页 ${page<pages?link(ctx.url({page:page+1}),'下一页','button'):''}</nav>`:'');
+}

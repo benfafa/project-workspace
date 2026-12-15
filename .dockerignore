@@ -1,0 +1,11 @@
+**
+!backend/
+!backend/package*.json
+!backend/tsconfig.json
+!backend/src/
+!backend/src/**
+!backend/db/
+!backend/db/migrations/
+!backend/db/migrations/*.sql
+!web/
+!web/**

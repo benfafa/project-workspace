@@ -1,0 +1,10 @@
+.org-caption, .org-hint { color:var(--muted); font-size:12px; line-height:1.65; }
+.org-caption { margin-top:3px; overflow-wrap:anywhere; }
+.org-hint { margin:0 0 14px; }
+.org-log { max-width:420px; overflow-wrap:anywhere; }
+.org-log summary { color:var(--blue); cursor:pointer; font-size:12px; }
+.org-log pre { white-space:pre-wrap; margin:10px 0 0; padding:10px; border-radius:5px; background:var(--surface-soft); font-size:12px; }
+.org-log[open] pre { max-height:290px; overflow:auto; }
+@media (max-width:660px) {
+  .org-log { min-width:170px; max-width:50vw; }
+}

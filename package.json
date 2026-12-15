@@ -1,0 +1,20 @@
+{
+  "name": "project-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "npm --prefix backend ci && npm run build && npm run migrate",
+    "build": "npm --prefix backend run build",
+    "check": "npm --prefix backend run check",
+    "migrate": "node scripts/local.mjs migrate",
+    "admin": "node scripts/local.mjs admin",
+    "start": "node scripts/local.mjs start",
+    "db:stop": "node scripts/local.mjs stop",
+    "health": "curl -fsS http://127.0.0.1:${PORT:-4273}/readyz",
+    "test": "npm --prefix backend test",
+    "verify": "npm run build && node backend/test/browser.mjs && node backend/test/organization-browser.mjs && node backend/test/collaboration-browser.mjs && node backend/test/special-browser.mjs && node backend/test/management-browser.mjs && node backend/test/tenders-browser.mjs && node backend/test/connectors-browser.mjs",
+    "verify:independence": "bash verify/standalone/independence.sh",
+    "verify:restore": "bash verify/standalone/attachments.sh --restore"
+  },
+  "license": "MIT"
+}

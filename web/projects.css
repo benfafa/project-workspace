@@ -1,0 +1,44 @@
+/* Project lists, task cards and the shared schedule timeline */
+.item-progress { display:inline-flex; align-items:center; gap:8px; font-size:12px; white-space:nowrap; }
+.item-progress progress { width:70px; }
+.data-table:has(.item-progress) { min-width:795px; }
+.data-table:has(.item-progress) td:first-child { min-width:140px; }
+.data-table:has(.item-progress) td:nth-child(2) { min-width:80px; }
+.task-card[draggable=true] { cursor:grab; }
+.task-card.dragging { opacity:.5; }
+.task-card .list-card-top { align-items:center; }
+.task-card .card-title { display:block; margin-top:8px; font-size:14px; font-weight:600; color:var(--ink); cursor:pointer; }
+.task-card .card-title:hover { color:var(--blue); }
+.task-card .task-owner { display:flex; align-items:center; gap:8px; justify-content:space-between; margin-top:6px; font-size:12px; }
+.task-card .task-owner span:last-child { flex-shrink:0; }
+.task-card .row-actions:not(:empty) { margin-top:10px; padding-top:8px; border-top:1px solid var(--line-soft); font-size:12px; }
+.task-owner .overdue { color:var(--red); }
+.task-path,.task-links { padding:12px 16px; border-bottom:1px solid var(--line-soft); }
+.task-links { border-top:1px solid var(--line-soft); display:grid; gap:8px; }
+.task-links .row-actions>span:first-child { color:var(--muted); }
+.discussion { padding:14px 16px; border-bottom:1px solid var(--line-soft); }
+.discussion:last-child { border-bottom:0; }
+.discussion header { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.discussion header button { margin-left:auto; font-size:12px; }
+.discussion .detail-desc { margin-top:8px; }
+.assignment-fields { display:grid; gap:12px; }
+.assignment-fields .subtle { align-self:center; }
+.gantt.timeline { min-width:894px; }
+.timeline .gantt-row { grid-template-columns:190px minmax(0,1fr) 238px; font-size:13px; }
+.timeline .gantt-row a { position:sticky; left:0; background:var(--surface); z-index:1; }
+.timeline .gantt-row .scale { gap:10px; }
+.timeline .gantt-track { overflow:hidden; }
+.timeline .gantt-track small { padding-left:12px; }
+.timeline .timeline-dates { display:flex; justify-content:space-between; align-items:center; font-size:12px; border-left:1px solid var(--line); }
+.gantt-bar.movable { cursor:grab; touch-action:none; }
+.gantt-bar.movable:hover,.gantt-bar.moving { outline:1px solid var(--blue); }
+.gantt-bar.moving { cursor:grabbing; opacity:.7; }
+.gantt-track .now { position:absolute; height:100%; width:1px; background:var(--red); opacity:.6; pointer-events:none; }
+.timeline-key { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:12px; color:var(--muted); padding:12px 14px; border-top:1px solid var(--line); }
+.timeline-key i { display:inline-block; height:9px; width:16px; border-radius:2px; background:#cbdaf8; }
+.timeline-key i+i { background:#4275e2; }
+.timeline-key span { display:inline-block; width:1px; height:12px; background:var(--red); }
+@media(max-width:680px) {
+  .timeline .gantt-row { grid-template-columns:132px minmax(0,1fr) 224px; }
+  .task-card .row-actions { min-height:32px; }
+}

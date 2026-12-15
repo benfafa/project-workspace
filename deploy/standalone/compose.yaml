@@ -1,0 +1,70 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: workspace
+      POSTGRES_DB: workspace
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?必须设置数据库密码}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "workspace", "-d", "workspace"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/standalone/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: workspace
+      PGDATABASE: workspace
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      APP_ORIGIN: ${APP_ORIGIN:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-1}
+      CONNECTOR_WECOM_AUTHORIZE_URL: ${CONNECTOR_WECOM_AUTHORIZE_URL:-}
+      CONNECTOR_WECOM_TOKEN_URL: ${CONNECTOR_WECOM_TOKEN_URL:-}
+      CONNECTOR_WECOM_USER_URL: ${CONNECTOR_WECOM_USER_URL:-}
+      CONNECTOR_WECOM_URL: ${CONNECTOR_WECOM_URL:-}
+      CONNECTOR_AI_URL: ${CONNECTOR_AI_URL:-}
+      CONNECTOR_AI_MODEL: ${CONNECTOR_AI_MODEL:-}
+      CONNECTOR_AI_TOKEN: ${CONNECTOR_AI_TOKEN:-}
+      CONNECTOR_EMBEDDING_URL: ${CONNECTOR_EMBEDDING_URL:-}
+      CONNECTOR_EMBEDDING_MODEL: ${CONNECTOR_EMBEDDING_MODEL:-}
+      CONNECTOR_EMBEDDING_TOKEN: ${CONNECTOR_EMBEDDING_TOKEN:-}
+      CONNECTOR_FEED_URL: ${CONNECTOR_FEED_URL:-}
+      CONNECTOR_FEED_TOKEN: ${CONNECTOR_FEED_TOKEN:-}
+      CONNECTOR_WEBHOOK_URL: ${CONNECTOR_WEBHOOK_URL:-}
+      CONNECTOR_WEBHOOK_SECRET: ${CONNECTOR_WEBHOOK_SECRET:-}
+      CONNECTOR_WECOM_CORP_ID: ${CONNECTOR_WECOM_CORP_ID:-}
+      CONNECTOR_WECOM_AGENT_ID: ${CONNECTOR_WECOM_AGENT_ID:-}
+      CONNECTOR_WECOM_SECRET: ${CONNECTOR_WECOM_SECRET:-}
+      WORKSPACE_UPLOAD_DIR: /app/uploads
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "127.0.0.1:${WORKSPACE_PORT:-4273}:4273"
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4273/readyz').then(r=>process.exit(r.ok?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    restart: unless-stopped
+volumes:
+  database:
+  uploads:

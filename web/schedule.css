@@ -1,0 +1,43 @@
+/* Use a consistent weekday scale for the timeline and monthly overview. */
+.schedule-nav, .schedule-tabs { display:flex; align-items:center; gap:4px; }
+.schedule-tabs .button { min-width:38px; }
+.schedule-legend { margin:0; padding:9px 16px; flex-wrap:wrap; border-bottom:1px solid var(--line); }
+.schedule-legend > span:last-child { margin-left:auto; }
+.calendar-wrap { max-height:75vh; }
+.calendar .calendar-head { position:sticky; top:0; z-index:2; }
+.calendar .row-label { position:sticky; left:0; z-index:1; overflow-wrap:anywhere; }
+.calendar.day { min-width:0; }
+.calendar.day .calendar-head, .calendar.day .calendar-row { grid-template-columns:minmax(90px,17%) minmax(0,1fr); }
+.calendar.day .day-cell { display:grid; align-content:start; grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr)); gap:4px; }
+.schedule-section { padding:3px 0; }
+.schedule-section strong { display:block; font-size:11px; margin-inline:4px; color:var(--muted); overflow-wrap:anywhere; }
+.schedule-section.drop-target { background:var(--blue-soft); box-shadow:inset 0 0 0 1px var(--blue); }
+.calendar .item .item-title { color:inherit; font-size:12px; }
+.calendar .item a.item-title:hover { text-decoration:underline; text-underline-offset:2px; }
+.calendar .finished { background:var(--surface-soft); color:var(--muted); }
+.calendar .item-meta span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.calendar .item-meta .link { font-size:11px; flex-shrink:0; color:inherit; }
+.calendar .item-meta { opacity:1; }
+.calendar .day-cell.today .date-label { color:var(--blue); font-weight:600; }
+.affair-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:15px 18px; }
+.affair-row + .affair-row { border-top:1px solid var(--line-soft); }
+.affair-row.focused { background:var(--blue-soft); box-shadow:inset 3px 0 var(--blue); }
+.affair-row details { flex:1; min-width:0; }
+.affair-row summary { display:flex; flex-wrap:wrap; align-items:center; gap:5px 10px; list-style:none; cursor:pointer; color:var(--muted); font-size:12px; }
+.affair-row summary::-webkit-details-marker { display:none; }
+.affair-row summary::before { content:''; width:6px; height:6px; border-right:1.5px solid currentColor; border-bottom:1.5px solid currentColor; transform:rotate(-45deg); }
+.affair-row details[open] summary::before { transform:rotate(45deg); }
+.affair-row summary strong { flex:1 0 min(100%,150px); color:var(--ink); font-size:14px; overflow-wrap:anywhere; }
+.affair-row summary:hover strong { color:var(--blue); }
+.affair-row .row-actions { min-height:22px; flex-shrink:0; font-size:12px; }
+.affair-row .affair-date { font-variant-numeric:tabular-nums; }
+.affair-body { margin:12px 0 0 14px; font-size:13px; display:grid; gap:5px; overflow-wrap:anywhere; }
+.affair-body p { margin-bottom:5px; }
+@media(max-width:980px) {
+  .affair-row { display:block; }
+  .affair-row .row-actions:not(:empty) { margin:12px 0 0 16px; }
+  .affair-row .row-actions:empty { display:none; }
+  .affair-row .affair-date { width:100%; margin-left:16px; }
+  .affair-row .affair-date + span { margin-left:16px; }
+  .calendar .item-meta .link { font-size:12px; padding-block:3px; }
+}
