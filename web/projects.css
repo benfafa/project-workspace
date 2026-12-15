@@ -42,3 +42,11 @@
   .timeline .gantt-row { grid-template-columns:132px minmax(0,1fr) 224px; }
   .task-card .row-actions { min-height:32px; }
 }
+
+.project-focus {margin-bottom:0}
+.project-focus .delivery {padding:12px 18px;gap:6px}
+.project-focus .board:only-child {grid-column:1/-1}
+.project-step {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 20px;border-bottom:1px solid var(--line-soft)}
+.project-step div {min-width:0;overflow-wrap:anywhere}
+.project-step small {display:block;margin-top:5px;color:var(--muted)}
+.project-pulse strong {overflow-wrap:anywhere}

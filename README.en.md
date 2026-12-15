@@ -6,6 +6,12 @@ A self-hosted, single-workspace project management app with a Chinese interface.
 
 ![Task board with synthetic test data](docs/images/tasks.png)
 
+## Try the demo
+
+With Node.js 22 and PostgreSQL 17 tools on PATH, run `npm --prefix backend ci` and then `npm run demo` from the cloned repository. Use the local URL and temporary password printed in the terminal to sign in as demo. The preview creates three fictional projects in an isolated temporary cluster. Press Ctrl+C to stop it and discard changes. Regular installations still start empty.
+
+![Project overview](docs/images/project.png)
+
 ## Run locally
 
 Use Node.js 22, npm and PostgreSQL 17 on Linux or macOS as a non-root user. Put initdb, pg_ctl and psql on your PATH. The following commands create a private local database.

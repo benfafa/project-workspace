@@ -16,7 +16,7 @@ npm run verify
 
 测试创建独立 PostgreSQL 临时集群。不要注入生产数据库地址、密码或外部集成凭据。涉及容器、存储或迁移时，再用 Docker Compose 运行 `npm run verify:restore`。
 
-在根目录执行 `npm run build && DOC_SCREENSHOTS=1 node backend/test/browser.mjs`，可用模拟账号更新 docs/images 下的两张截图。请检查画面后再提交。
+在根目录执行 `npm run build && DOC_SCREENSHOTS=1 node backend/test/browser.mjs`，可用模拟账号更新 docs/images 下的两张截图。运行 `DOC_SCREENSHOTS=1 node backend/test/demo-browser.mjs` 可更新项目概览截图。请检查画面后再提交。
 
 ## 提交变更
 

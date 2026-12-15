@@ -1,5 +1,5 @@
 import {
-  esc, head, btn, link, empty, panel, table, tabs, kv, state, badge, range, filters, input, filter,
+  today, esc, head, btn, link, empty, panel, table, tabs, kv, state, badge, range, filters, input, filter,
   field, grid, select, date, checks, dialog, confirmChange, notify, named, customForm, customValues,
   customRows, projects as statuses, priorities, dictionary, exportCsv
 } from '../core.js';
@@ -150,6 +150,42 @@ async function childPanel(ctx,p,members,kind) {
   return panel(label+' · '+rows.length,content,p.canManage?btn('edit-'+kind,'新建'+label,'','button primary'):'');
 }
 
+function projectPulse(p,rows,milestones,canViewTasks){
+  const date=today();
+  const open=rows.filter(t=>t.status!=='completed');
+  const late=open.filter(t=>(t.due||t.endDate||'9999-12-31')<date);
+  const hours=n=>Number(n.toFixed(1));
+  const done=rows.length-open.length;
+  const sum=key=>hours(rows.reduce((n,t)=>n+Number(t[key]||0),0));
+  const summary=canViewTasks?`<section class="pulse project-pulse">
+    <div><small>任务完成率</small><strong>${rows.length?Math.round(done/rows.length*100)+'%':'—'}</strong><span>完成 ${done} / ${rows.length} 项</span></div>
+    <div><small>未完成任务</small><strong>${open.length}</strong><span>待审核 ${open.filter(t=>['submitted','reviewing'].includes(t.status)).length} 项</span></div>
+    <div><small>逾期任务</small><strong class="${late.length?'overdue':''}">${late.length}</strong><span>今天截止 ${open.filter(t=>(t.due||t.endDate)===date).length} 项</span></div>
+    <div><small>已填报工时（含草稿）</small><strong>${sum('actualHours')} h</strong><span>预计 ${sum('estimatedHours')} h</span></div>
+  </section>`:'';
+  const workload=new Map();
+  for(const t of open){
+    const key=t.assigneeId||'unassigned';
+    const row=workload.get(key)||{name:t.assignee||'未分配',count:0,hours:0};
+    row.count++;
+    row.hours+=Number(t.estimatedHours||0);
+    workload.set(key,row);
+  }
+  const loads=[...workload.values()].sort((a,b)=>b.hours-a.hours||b.count-a.count);
+  const loadPanel=canViewTasks?panel('未完成任务 · 预计工时'+(loads.length>6?'（前 6 位）':''),loads.length?loads.slice(0,6).map(r=>`
+    <div class="delivery"><strong>${esc(r.name)}</strong><span>${r.count} 项 · ${hours(r.hours)} h</span>
+    <progress aria-label="${esc(r.name)}的预计工时" max="${loads[0].hours||1}" value="${r.hours}"></progress></div>`).join(''):empty('暂无未完成任务'),
+    link(detail(p.id)+'?tab=tasks','查看任务')):'';
+  const sorted=milestones.sort((a,b)=>(a.endDate||'9999').localeCompare(b.endDate||'9999'));
+  const focus=[...sorted.filter(m=>m.status!=='completed'),...sorted.filter(m=>m.status==='completed').reverse()];
+  const timeline=panel('交付里程碑'+(focus.length>5?'（展示 5 项）':''),focus.length?focus.slice(0,5).map(m=>`
+    <div class="project-step"><div><strong>${esc(m.name)}</strong>
+    <small>${esc(m.owner||'未分配')} · ${esc(m.endDate||'未设截止日')}</small></div>
+    ${state(m.status,{pending:'待开始',in_progress:'进行中',completed:'已完成'})}</div>`).join(''):empty('暂未设置里程碑'),
+    link(detail(p.id)+'?tab=milestones','查看全部'));
+  return summary+`<div class="desk project-focus">${loadPanel}${timeline}</div>`;
+}
+
 export async function projectDetail(ctx) {
   if(!ctx.can('project:view'))return empty('没有查看项目的权限');
   if(!ctx.id)return empty('缺少项目编号','',link('projects','返回项目管理'));
@@ -162,6 +198,7 @@ export async function projectDetail(ctx) {
   const nav=tabs(Object.entries(choices).map(([key,label])=>[detail(p.id)+'?tab='+key,label,key]),current);
   const actions=link('projects','返回列表','button')+
     (ctx.has('requirements')&&ctx.can('requirement:view')?link('requirements?projectId='+p.id,'项目需求','button'):'')+
+    (ctx.has('testing')&&ctx.can('qa:view')?link('testing?projectId='+p.id,'项目测试','button'):'')+
     (ctx.has('documents')&&ctx.can('document:view')?link('documents?projectId='+p.id,'项目文档','button'):'')+
     (canArchive(ctx,p)?btn('archive-project','归档',p.id,'button danger'):'')+
     (p.canManage?btn('edit-project','编辑项目',p.id,'button primary'):'');
@@ -170,14 +207,17 @@ export async function projectDetail(ctx) {
   if(current==='members') content=memberPanel(ctx,p,members);
   else if(current==='versions'||current==='milestones') content=await childPanel(ctx,p,members,current);
   else {
-    const rows=canViewTasks?await ctx.api.get('/tasks?projectId='+p.id):[];
+    const [rows,milestones]=await Promise.all([
+      canViewTasks?ctx.api.get('/tasks?projectId='+p.id):[],
+      current==='overview'?ctx.api.get(path+'/milestones'):[]
+    ]);
     registerTaskActions(ctx,rows,[p]);
     const taskActions=link('tasks?projectId='+p.id,'查看看板')+
       (ctx.can('task:create')?btn('new-task','新建任务',p.id,'button primary'):'');
     if(current==='gantt') content=panel('任务甘特图',gantt(ctx,rows),taskActions);
     else if(current==='tasks') content=panel('任务清单 · '+rows.length,taskTable(ctx,rows),taskActions);
     else {
-      content=panel('项目信息',kv([
+      content=projectPulse(p,rows,milestones,canViewTasks)+panel('项目信息',kv([
         ['负责人',p.manager],['归属部门',p.departmentName||'—'],['项目成员',members.length+' 人'],
         ['优先级',dictionary(ctx,'priority',priorities)[p.priority]||priorities[p.priority]],
         ['开始日期',p.startDate],['结束日期',p.endDate],
