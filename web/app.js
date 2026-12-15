@@ -1,3 +1,4 @@
+import {installOverlays} from './overlays.js';
 import {esc,client,empty,link,dialog,field,notify,query,scopes} from './core.js';
 const dashboard=ctx=>import('./pages/workspace.js').then(module=>module.dashboard(ctx));
 const myWork=ctx=>import('./pages/workspace.js').then(module=>module.myWork(ctx));
@@ -125,7 +126,7 @@ function shell(ctx,title,current) {
       <button class="menu-toggle icon-button" aria-label="打开菜单" aria-controls="navigation" data-action="navigation">☰</button>
       <span class="crumb-home">${ctx.has('dashboard')?link('dashboard','工作台'):'工作台'}　/　</span>
       ${current!==ctx.route&&routes.has(current)?link(current,ctx.me.menuLabels?.[current]||routes.get(current)[0])+' / ':''}<strong>${esc(title)}</strong></div>
-      <div class="top-actions">${ctx.has('search')?`<form id="quick-search"><input type="search" placeholder="搜索项目、任务和事务" class="top-search" aria-label="全局搜索" name="q"><button class="button">搜索</button></form>`:''}
+      <div class="top-actions">${ctx.has('search')?`<button class="button palette-open" data-action="palette" aria-label="快捷搜索" aria-keyshortcuts="Control+k Meta+k">⌘ / Ctrl K</button><form id="quick-search"><input type="search" placeholder="搜索项目、任务和事务" class="top-search" aria-label="全局搜索" name="q"><button class="button">搜索</button></form>`:''}
         <button class="icon-button" title="刷新" aria-label="刷新" data-action="refresh">↻</button></div></header>
       <main class="page"><div class="page-body" aria-busy="true"><div class="empty">正在加载…</div></div></main></section></div>`;
 }
@@ -208,6 +209,7 @@ async function render() {
     root.innerHTML=empty('请先修改初始密码','修改后使用新密码登录。','<button class="button primary" data-action="password">修改密码</button><button class="button" data-action="logout">退出登录</button>');
     password(ctx);return;
   }
+  installOverlays(ctx,taskDetail);
   try {
     if(!view)root.innerHTML=empty('此功能尚未启用','请从菜单选择已开放的功能。');
     else if(!ctx.has(parent||route))root.innerHTML=empty('当前账号无权访问此页面','请联系管理员核对权限。');

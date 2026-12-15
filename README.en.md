@@ -6,6 +6,10 @@ A self-hosted, single-workspace project management app with a Chinese interface.
 
 ![Task board with synthetic test data](docs/images/tasks.png)
 
+## Shortcuts
+
+Press Ctrl+K or Command+K to find a menu or record. Use the arrow keys and Enter to navigate. Open a task from the board to edit or comment in the side panel, then press Escape to return. Project cards share filters with list and Gantt views.
+
 ## Try the demo
 
 With Node.js 22 and PostgreSQL 17 tools on PATH, run `npm --prefix backend ci` and then `npm run demo` from the cloned repository. Use the local URL and temporary password printed in the terminal to sign in as demo. The preview creates three fictional projects in an isolated temporary cluster. Press Ctrl+C to stop it and discard changes. Regular installations still start empty.

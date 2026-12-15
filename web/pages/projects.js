@@ -85,18 +85,26 @@ export async function projects(ctx) {
       {key:'members',label:'成员数'},...(me.actions.includes('cost:view')?[{key:'budget',label:'预算（万元）'}]:[])
     ],visible);
   };
-  const navigation=tabs([[ctx.url({view:null}),'项目列表','list'],[ctx.url({view:'gantt'}),'甘特图','gantt']],view||'list');
+  const navigation=tabs([[ctx.url({view:null}),'项目列表','list'],[ctx.url({view:'cards'}),'项目卡片','cards'],[ctx.url({view:'gantt'}),'甘特图','gantt']],view||'list');
   const filterForm=filters(input(q,'名称、编号、负责人或部门')+
     filter('status','状态',{'':'全部状态',...labels},status)+
     filter('managerId','负责人',{'':'全部负责人',...Object.fromEntries(rows.map(p=>[p.managerId,p.manager]))},managerId),
-    'projects'+(view==='gantt'?'?view=gantt':''));
-  const content=view==='gantt'?gantt(ctx,matches,true):table(['项目名称','负责人','状态','优先级','进度','起止日期','成员','操作'],
+    'projects'+(['cards','gantt'].includes(view)?'?view='+view:''));
+  const cards=()=>matches.length?`<div class="project-cards">${matches.map(p=>`
+    <article>
+      <header><span>${esc(p.code)}</span>${state(p.status,labels)}</header>
+      <h2>${link(detail(p.id),p.name)}</h2>
+      <p>${esc(p.manager)} 负责 · ${esc(p.members)} 人 · ${esc(priority[p.priority]||p.priority)}优先级</p>
+      ${ctx.has('tasks')&&ctx.can('task:view')?`<div class="card-progress">任务平均进度 ${progress(p)}</div>`:''}
+      <footer><span>${range(p)}</span>${p.canManage?btn('edit-project','编辑',p.id,'link'):''}</footer>
+    </article>`).join('')}</div>`:empty('没有匹配的项目','请调整筛选条件。');
+  const content=view==='cards'?cards():view==='gantt'?gantt(ctx,matches,true):table(['项目名称','负责人','状态','优先级','进度','起止日期','成员','操作'],
     matches.map(p=>[
       link(detail(p.id),p.name)+`<div class="subtle">${esc(p.code)}</div>`,
       esc(p.manager),state(p.status,labels),state(p.priority,priority),progress(p),range(p),esc(p.members),
       `<div class="row-actions">${link(detail(p.id),'详情')}${p.canManage?btn('edit-project','编辑',p.id,'link'):''}</div>`
     ]),empty('没有匹配的项目','请调整筛选条件。'));
-  return title+navigation+filterForm+panel((view==='gantt'?'项目甘特图':'项目清单')+' · '+matches.length,content,
+  return title+navigation+filterForm+panel((view==='gantt'?'项目甘特图':view==='cards'?'项目卡片':'项目清单')+' · '+matches.length,content,
     matches.length?btn('export-projects','导出 CSV'):'');
 }
 

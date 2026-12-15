@@ -76,7 +76,7 @@ export async function projectFlow(page,memberPage,base) {
   await card.dragTo(memberPage.locator('[data-column=progress]'));
   assert.equal((await (await moving).json()).data.status,'in_progress');
   await memberPage.locator('[data-column=progress]').locator(taskLink).click();
-  await memberPage.click('[data-action=edit-task][data-value="'+taskId+'"]');
+  await memberPage.click('.task-drawer [data-action=edit-task][data-value="'+taskId+'"]');
   const memberForm=memberPage.locator('#page-form');
   assert.equal(await memberForm.locator('[name=assigneeId]').count(),0);
   await memberForm.locator('[name=progress]').fill('40');
@@ -88,6 +88,8 @@ export async function projectFlow(page,memberPage,base) {
   await memberForm.locator('[name=content]').fill('接口核对完成。');
   await save(memberPage,'/tasks/'+taskId+'/discussions');
   await memberPage.locator('.discussion').filter({hasText:'接口核对完成。'}).waitFor();
+  await memberPage.keyboard.press('Escape');
+  await memberPage.locator('.task-drawer').waitFor({state:'detached'});
   await page.fill('#quick-search [name=q]',title);
   await page.click('#quick-search button');
   await page.locator('.search-results').locator(taskLink).click();

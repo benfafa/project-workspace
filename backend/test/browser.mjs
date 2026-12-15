@@ -117,6 +117,11 @@ try {
   assert.equal((await observer.request.get(base+'/api/v1/tasks/'+result.taskId)).status(),404);
   const search=await observer.request.get(base+'/api/v1/search?q='+encodeURIComponent(result.title));
   assert.equal((await search.json()).data.total,0);
+  await observer.keyboard.press('Control+k');
+  await observer.fill('.palette input',result.title);
+  await observer.locator('.hits').getByText('没有匹配的内容').waitFor();
+  assert.equal(await observer.locator('.hits a').count(),0);
+  await observer.keyboard.press('Escape');
   assert.deepEqual(downloads,[]);
   console.log('撤销访问后，旧看板无法继续导出，详情和搜索均不可见');
   await admin.click('#logout');
