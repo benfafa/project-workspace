@@ -33,10 +33,10 @@ test('MCP stdio · 隔离登录、只读、写入、权限和会话撤销',async
   };
   const ro=await connect([]);
   const readTools=(await ro.listTools()).tools;
-  assert.equal(readTools.length,10);
+  assert.equal(readTools.length,12);
   assert.ok(readTools.every(tool=>tool.annotations.readOnlyHint));
   const client=await connect(['--write']);
-  assert.equal((await client.listTools()).tools.length,18);
+  assert.equal((await client.listTools()).tools.length,22);
   async function call(name,args={},error=false){
     const res=await client.callTool({name,arguments:args});
     assert.equal(!!res.isError,error,error?'应拒绝该操作':res.content[0].text.slice(0,100));
@@ -110,6 +110,23 @@ test('MCP stdio · 隔离登录、只读、写入、权限和会话撤销',async
   await request(user,'/mcp/settings','POST',{approval:'batch'});
   const {cookie,data}=await request({url:env.url},'/auth/login','POST',{username:'demo',password:env.password});
   const admin={url:env.url,cookie,csrf:data.csrfToken};
+  const unassigned=(await request(admin,'/tasks','POST',{projectId,title:'待领取任务',assigneeId:null})).data;
+  assert.ok((await call('list_tasks',{scope:'unassigned',projectId})).items.some(t=>t.id===unassigned.id));
+  assert.equal((await call('task_development',{taskId})).marker,'PW-'+taskId);
+  const report=await call('work_summary',{projectId,from:new Date().toISOString().slice(0,10)});
+  assert.equal(report.items.find(t=>t.id===taskId).minutes,90);
+  await request(user,'/mcp/settings','POST',{approval:'all'});
+  for(const [name,args] of [
+    ['claim_task',{taskId:unassigned.id,version:unassigned.version}],
+    ['draft_weekly_report',{weekStart:'2026-12-14',summary:report.summary}]
+  ]){
+    const pending=await call(name,args);
+    assert.equal(pending.pending,true);
+    await request(user,'/mcp/approve','POST',{id:pending.previewId});
+    const saved=await call('confirm_write',{previewId:pending.previewId});
+    assert.equal(saved.status,name==='claim_task'?'in_progress':'draft');
+  }
+  await request(user,'/mcp/settings','POST',{approval:'batch'});
   const audit=(await request(admin,'/admin/audit?limit=200')).data;
   assert.ok(audit.some(e=>e.action==='task.create'&&e.detail.source==='mcp'&&e.detail.tokenId===session.id));
   const form=new FormData();
@@ -164,7 +181,7 @@ test('MCP stdio · 隔离登录、只读、写入、权限和会话撤销',async
   const remote=new Client({name:'remote',version:'1'});
   await remote.connect(new StreamableHTTPClientTransport(address,{requestInit:{headers}}));
   t.after(()=>remote.close());
-  assert.equal((await remote.listTools()).tools.length,10);
+  assert.equal((await remote.listTools()).tools.length,12);
   assert.ok(!(await remote.callTool({name:'list_projects',arguments:{}})).isError);
   await assert.rejects(request({...readonly,url:env.url},'/tasks','POST',tasks[0]),/403/);
   await assert.rejects(request(session,'/mcp/tokens','POST',{}),/403/);

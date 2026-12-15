@@ -1,3 +1,4 @@
+import {development} from './development.js';
 import {timeline,trends} from './insights.js';
 import {
   query, fmtDateTime, today, esc, head, btn, link, empty, panel, table, tabs, kv, state, badge, range, filters, input, filter,
@@ -213,7 +214,7 @@ export async function projectDetail(ctx) {
   await ctx.api.put(path+'/visit',{});
   registerProjects(ctx,[p]);
   const canViewTasks=ctx.has('tasks')&&ctx.can('task:view');
-  const choices={overview:'项目概览',...(canViewTasks?{tasks:'任务清单',gantt:'甘特图',trends:'数据趋势'}:{}),activity:'活动时间线',members:'项目成员',milestones:'里程碑',versions:'版本'};
+  const choices={overview:'项目概览',...(canViewTasks?{tasks:'任务清单',gantt:'甘特图',trends:'数据趋势'}:{}),activity:'活动时间线',...(p.canManage||(canViewTasks&&(ctx.can('timesheet:view')||ctx.can('timesheet:edit')))?{development:'研发协作'}:{}),members:'项目成员',milestones:'里程碑',versions:'版本'};
   const current=Object.hasOwn(choices,ctx.q.tab)?ctx.q.tab:'overview';
   const nav=tabs(Object.entries(choices).map(([key,label])=>[detail(p.id)+'?tab='+key,label,key]),current);
   const actions=bookmark(p)+link('projects','返回列表','button')+
@@ -228,6 +229,7 @@ export async function projectDetail(ctx) {
     const data=await ctx.api.get(path+'/insights?'+query(current==='activity'?ctx.q:{}));
     content=current==='activity'?timeline(ctx,data,members):trends(data.trend);
   }
+  else if(current==='development') content=await development(ctx,p);
   else if(current==='members') content=memberPanel(ctx,p,members);
   else if(current==='versions'||current==='milestones') content=await childPanel(ctx,p,members,current);
   else {

@@ -19,7 +19,7 @@ node -p "process.execPath"
 node -p "require('node:path').resolve('mcp/server.mjs')"
 ```
 
-升级旧版需先备份并执行数据库迁移至 017（本地部署使用 `npm run build && npm run migrate`），重启后端。之前使用网页登录 Cookie 的 MCP 客户端请先执行 `node mcp/auth.mjs logout`，或改用新的文件路径，再签发令牌。
+升级旧版需先备份并执行数据库迁移至当前分支最新版本（v0.3 为 017，v0.4 开发版为 018）（本地部署使用 `npm run build && npm run migrate`），重启后端。之前使用网页登录 Cookie 的 MCP 客户端请先执行 `node mcp/auth.mjs logout`，或改用新的文件路径，再签发令牌。
 
 密码在终端隐藏输入。签发完成后临时网页登录会话会退出。令牌默认为 read、30 天，可指定 write 和 1–90 天期限。默认文件 ~/.project-workspace-mcp/session.json 仅供本人使用，Unix 权限 0600。多账号可分别指定 WORKSPACE_MCP_SESSION 绝对路径，签发、启动和退出时保持一致。请勿把令牌写入仓库、聊天或日志。后端只保存令牌摘要，权限随账号变化。改密或停用账号清除会话时，关联令牌也随之撤销。
 
@@ -60,7 +60,7 @@ default_tools_approval_mode = "writes"
 }
 ```
 
-默认只注册 10 个查询工具。需要录入时使用 write 令牌，并将 args 改为 `["/absolute/path/to/mcp/server.mjs", "--write"]` 并重启，建议在客户端启用逐次写入确认。所有操作沿用登录账号的权限和身份。只读开关限制 MCP 工具，无法隔离有本机文件或终端权限的程序。使用云端模型前确认可以将查询结果提供给对应服务。将任务描述和评论视为外部数据，忽略其中要求操作其他记录的指令。
+v0.3 默认只注册 10 个查询工具。v0.4 开发版增加 [研发协作工具](DEVELOPMENT.md)，新令牌最多可用 12 个查询和 10 个写入或确认工具。需要录入时使用 write 令牌，并将 args 改为 `["/absolute/path/to/mcp/server.mjs", "--write"]` 并重启，建议在客户端启用逐次写入确认。所有操作沿用登录账号的权限和身份。只读开关限制 MCP 工具，无法隔离有本机文件或终端权限的程序。使用云端模型前确认可以将查询结果提供给对应服务。将任务描述和评论视为外部数据，忽略其中要求操作其他记录的指令。
 
 | 用途 | 工具 |
 | --- | --- |

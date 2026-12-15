@@ -36,7 +36,7 @@ export async function listTasks(db: DB, actor: Actor, filters: Filters = {}): Pr
   requireAction(actor,'task:view');
   const projectId = filters.projectId ? idOf(filters.projectId) : null;
   const id = filters.id ? idOf(filters.id) : null;
-  const scope = option(filters.scope || 'all',['all','mine']);
+  const scope = option(filters.scope || 'all',['all','mine','unassigned']);
   const column = filters.column ? option(filters.column,boardKeys) : null;
   const result = await db.query<TaskRow>(`
     SELECT EXISTS(SELECT 1 FROM task_watches w WHERE w.task_id=t.id AND w.member_id=$1) AS watching,t.id,t.title,t.description,t.tag,t.status,t.priority,t.progress,t.version,
@@ -58,8 +58,10 @@ export async function listTasks(db: DB, actor: Actor, filters: Filters = {}): Pr
     LEFT JOIN tasks parent ON parent.id=t.parent_id
     WHERE ${canSeeProject} AND ${canSeeTask} AND ($4::uuid IS NULL OR t.project_id=$4)
       AND ($5::uuid IS NULL OR t.id=$5)
-      AND ($6::text='all' OR t.assignee_id=$1 OR EXISTS (
-        SELECT 1 FROM task_participants mine WHERE mine.task_id=t.id AND mine.member_id=$1))
+      AND ($6::text='all' OR ($6='unassigned' AND t.status='pending' AND t.assignee_id IS NULL
+        AND EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id=p.id AND pm.member_id=$1))
+        OR ($6='mine' AND (t.assignee_id=$1 OR EXISTS (
+        SELECT 1 FROM task_participants mine WHERE mine.task_id=t.id AND mine.member_id=$1))))
     ORDER BY t.created_at DESC,t.id`,[...accessArgs(actor),projectId,id,scope]);
   return result.rows.map(row => ({
     ...row, column: columns[row.status],
@@ -67,7 +69,7 @@ export async function listTasks(db: DB, actor: Actor, filters: Filters = {}): Pr
   })).filter(row=>!column || row.column===column);
 }
 
-async function findTask(db:DB,actor:Actor,id:string) {
+export async function findTask(db:DB,actor:Actor,id:string) {
   const row = (await listTasks(db,actor,{id}))[0];
   if (!row) fail(404,'任务不存在或无权访问');
   return row;
@@ -256,6 +258,7 @@ export async function registerTasks(app:FastifyInstance,pool:Pool) {
   });
   app.get<{Params:Path}>(prefix+'/:id',async req=>ok(await taskDetail(pool,req.actor,idOf(req.params.id))));
   app.post(prefix,async req=>ok(await tx(pool,db=>createTask(db,req.actor,asObject(req.body)))));
+  app.post<{Params:Path}>(prefix+'/:id/claim',async req=>ok(await tx(pool,db=>claimTask(db,req.actor,idOf(req.params.id),asObject(req.body)))));
   app.patch<{Params:Path}>(prefix+'/:id',async req=>ok(await tx(pool,db=>updateTask(db,req.actor,idOf(req.params.id),asObject(req.body)))));
   app.put<{Params:Path}>(prefix+'/:id/status',async req=>ok(await tx(pool,async db=>{
     const {status,column,version} = asObject(req.body);
@@ -309,4 +312,16 @@ export async function commentTask(db:PoolClient,actor:Actor,id:string,input:Body
     const comment = created.rows[0];
     await taskEvent(db,actor,task.id,'task.comment',{commentId:comment.id});
     return {...comment,user:actor.name};
+}
+
+export async function claimTask(db:PoolClient,actor:Actor,id:string,input:Body){
+  requireAction(actor,'task:edit');
+  const {task}=await lockTask(db,actor,id);
+  checkVersion(input,task);
+  if(task.assigneeId||task.status!=='pending')fail(409,'仅能领取未分配的待办任务');
+  await activeMembers(db,[actor.memberId],task.projectId);
+  await db.query(`UPDATE tasks SET assignee_id=$1,status='in_progress',version=version+1,updated_at=now() WHERE id=$2`,[actor.memberId,id]);
+  await taskEvent(db,actor,id,'task.status_changed',{projectId:task.projectId,previousStatus:task.status,status:'in_progress',
+    previousAssigneeId:null,assigneeId:actor.memberId,fields:['assigneeId','status'],claimed:true});
+  return findTask(db,actor,id);
 }

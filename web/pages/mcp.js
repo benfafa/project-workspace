@@ -39,12 +39,13 @@ function setup(root){
 }
 
 const labels={
+  claim_task:'领取任务',task_development:'开发记录',work_summary:'日报与周报素材',draft_weekly_report:'保存周报草稿',
   workspace_overview:'工作台',list_projects:'项目列表',project_members:'项目成员',project_activity:'项目动态',
   list_tasks:'任务列表',get_task:'任务详情',search_workspace:'全局搜索',list_notifications:'通知',
   search_knowledge:'文档搜索',read_document:'文档正文',create_task:'创建任务',update_task:'更新任务',
   comment_task:'任务讨论',create_affair:'创建事务',draft_hours:'工时草稿',preview_tasks:'批量预览',confirm_tasks:'批量提交'
 };
-const writes=new Set(['create_task','update_task','comment_task','create_affair','draft_hours','preview_tasks','confirm_tasks']);
+const writes=new Set(['claim_task','draft_weekly_report','create_task','update_task','comment_task','create_affair','draft_hours','preview_tasks','confirm_tasks']);
 const check=(name,id,text)=>`<label class="mcp-check"><input type="checkbox" name="${name}" value="${esc(id)}">${esc(text)}</label>`;
 
 function issue(ctx,projects,settings){

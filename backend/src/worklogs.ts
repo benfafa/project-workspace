@@ -419,27 +419,7 @@ export async function registerWorklogs(app: FastifyInstance, pool: Pool) {
     return ok(await listWeeklyReports(pool, req.actor, { mine: q.scope === 'mine', from: q.from, to: q.to }));
   });
 
-  app.post('/api/v1/member-weekly-reports', async req => {
-    requireAction(req.actor, 'report:create');
-    const input = asObject(req.body);
-    const weekStart = dateOf(input.weekStart);
-    const weekEnd = input.weekEnd ? dateOf(input.weekEnd) : addDays(weekStart, 6);
-    if (weekEnd < weekStart) fail(400, '结束日期不能早于开始日期');
-    const summary = text(input.summary ?? '', '本周总结', 20000, false);
-    const nextPlan = text(input.nextPlan ?? '', '下周计划', 10000, false);
-    const risks = text(input.risks ?? '', '风险与阻碍', 10000, false);
-
-    return ok(await tx(pool, async db => {
-      const { rows: [created] } = await db.query<{ id: string }>(
-        `INSERT INTO weekly_reports(member_id, week_start, week_end, summary, next_plan, risks, status)
-         VALUES ($1,$2,$3,$4,$5,$6,'draft')
-         RETURNING id`,
-        [req.actor.memberId, weekStart, weekEnd, summary, nextPlan, risks]
-      );
-      await audit(db, req.actor, 'weekly_report.create', created.id, { weekStart, weekEnd });
-      return (await listWeeklyReports(db, req.actor, { mine: true, id: created.id }))[0];
-    }));
-  });
+  app.post('/api/v1/member-weekly-reports',async req=>ok(await tx(pool,db=>draftWeekly(db,req.actor,asObject(req.body)))));
 
   const updateWeeklyReport = async (req: { actor: Actor; params: unknown; body: unknown }) => {
     requireAction(req.actor, 'report:create');
@@ -559,4 +539,24 @@ export async function draftHours(db:PoolClient,actor:Actor,input:Body){
       );
       await audit(db, actor, 'timesheet.create', row.id, { taskId, affairId, minutes });
       return { ...row, hours: Number(row.hours) };
+}
+
+export async function draftWeekly(db:PoolClient,actor:Actor,input:Body){
+    requireAction(actor, 'report:create');
+    const weekStart = dateOf(input.weekStart);
+    const weekEnd = input.weekEnd ? dateOf(input.weekEnd) : addDays(weekStart, 6);
+    if (weekEnd < weekStart) fail(400, '结束日期不能早于开始日期');
+    const summary = text(input.summary ?? '', '本周总结', 20000, false);
+    const nextPlan = text(input.nextPlan ?? '', '下周计划', 10000, false);
+    const risks = text(input.risks ?? '', '风险与阻碍', 10000, false);
+
+
+      const { rows: [created] } = await db.query<{ id: string }>(
+        `INSERT INTO weekly_reports(member_id, week_start, week_end, summary, next_plan, risks, status)
+         VALUES ($1,$2,$3,$4,$5,$6,'draft')
+         RETURNING id`,
+        [actor.memberId, weekStart, weekEnd, summary, nextPlan, risks]
+      );
+      await audit(db, actor, 'weekly_report.create', created.id, { weekStart, weekEnd });
+      return (await listWeeklyReports(db, actor, { mine: true, id: created.id }))[0];
 }

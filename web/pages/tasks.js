@@ -392,6 +392,7 @@ function historyPanel(t) {
 }
 
 export async function taskDetail(ctx) {
+  const {taskDevelopment}=await import('./development.js');
   if(!ctx.can('task:view')||!ctx.can('project:view'))return empty('没有查看任务的权限');
   if(!ctx.id)return empty('缺少任务编号','',link('tasks','返回任务看板'));
   const t=await ctx.api.get('/tasks/'+encodeURIComponent(ctx.id));
@@ -407,7 +408,12 @@ export async function taskDetail(ctx) {
     await ctx.api.put('/tasks/'+t.id+'/watch',{watching:!t.watching});
     await ctx.refresh();
   };
-  const actionBar=btn('watch-task',t.watching?'取消关注':'关注任务')+link('tasks?projectId='+t.projectId,'项目看板','button')+
+  ctx.actions['claim-task']=()=>confirmChange(ctx,'领取任务','将自己设为负责人并开始处理这项任务。',async()=>{
+    await ctx.api.post('/tasks/'+t.id+'/claim',{version:t.version});
+    return '已领取';
+  });
+  const claimable=!t.assigneeId&&t.status==='pending'&&ctx.can('task:edit')&&members.some(m=>m.id===ctx.user.memberId);
+  const actionBar=(claimable?btn('claim-task','领取任务','','button primary'):'')+btn('watch-task',t.watching?'取消关注':'关注任务')+link('tasks?projectId='+t.projectId,'项目看板','button')+
     (canArchive?btn('archive-task','归档',t.id,'button danger'):'')+
     (editable(ctx,t)?btn('task-status','改状态',t.id)+btn('edit-task','编辑任务',t.id,'button primary'):'');
   const parent=t.parentId&&byId.get(t.parentId);
@@ -448,5 +454,6 @@ export async function taskDetail(ctx) {
   const files=ctx.can('document:view')?panel('附件 · '+t.attachments.length,
     t.attachments.length?'<div class="padded row-actions">'+t.attachments.map(d=>btn('task-download',d.filename,d.id,'link')).join('')+'</div>':empty('暂无附件'),
     ctx.can('task:edit')&&ctx.can('document:upload')?btn('task-upload','上传附件'):''):'';
-  return title+intro+nested+files+discussions(ctx,t,members)+historyPanel(t);
+  const records=await ctx.api.get('/tasks/'+t.id+'/development');
+  return title+intro+nested+files+discussions(ctx,t,members)+taskDevelopment(ctx,records)+historyPanel(t);
 }

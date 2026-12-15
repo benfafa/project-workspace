@@ -1,12 +1,14 @@
 import type { FastifyRequest } from 'fastify';
 import type { Pool,PoolClient } from 'pg';
 import { type Actor,asObject,audit,fail,idOf,ok,tx } from './platform.js';
-import { createTask,updateTask,commentTask } from './tasks.js';
-import { draftHours } from './worklogs.js';
+import { createTask,updateTask,commentTask,claimTask } from './tasks.js';
+import { draftHours,draftWeekly } from './worklogs.js';
 import { saveAffair } from './affairs.js';
 import type {Body} from './project-utils.js';
 
 const routes:Record<string,string[]>={
+  'GET /tasks/:id/development':['task_development'],'GET /projects/:id/work-summary':['work_summary'],
+  'POST /tasks/:id/claim':['claim_task'],'POST /member-weekly-reports':['draft_weekly_report'],
   'GET /me':['workspace_overview'],'GET /reports/dashboard':['workspace_overview'],
   'GET /projects':['list_projects'],'GET /projects/:id/members':['project_members'],
   'GET /projects/:id/insights':['project_activity'],'GET /tasks':['list_tasks'],
@@ -16,10 +18,11 @@ const routes:Record<string,string[]>={
   'POST /affairs':['create_affair'],'POST /timesheet':['draft_hours'],
   'POST /mcp/preview':['preview_tasks'],'POST /mcp/confirm':['confirm_tasks'],'POST /mcp/execute':['confirm_write']
 };
-export const restricted=['workspace_overview','list_notifications','create_affair','search_workspace'];
+export const restricted=['draft_weekly_report','workspace_overview','list_notifications','create_affair','search_workspace'];
 export const tools=[...new Set(Object.values(routes).flat())].filter(t=>t!=='confirm_write');
 export const taskFields=['projectId','title','parentId','description','assigneeId','estimatedHours','priority','startDate','endDate','due'];
 const fields:Record<string,string[]>={
+  claim_task:['version'],draft_weekly_report:['weekStart','summary','nextPlan','risks'],
   create_task:taskFields,update_task:['version','progress','status','priority','startDate','endDate','due'],
   comment_task:['content','mentions','replyTo'],create_affair:['title','description','priority','startDate','endDate'],
   draft_hours:['taskId','workDate','hours','description']
@@ -74,6 +77,8 @@ export async function authorizeMcp(pool:Pool,actor:Actor,req:FastifyRequest){
 
 export async function perform(db:PoolClient,actor:Actor,operation:string,input:Body,summary:Body){
   switch(operation){
+    case 'claim_task':return claimTask(db,actor,idOf(summary.taskId),input);
+    case 'draft_weekly_report':return draftWeekly(db,actor,input);
     case 'create_task':return createTask(db,actor,input);
     case 'update_task':return updateTask(db,actor,idOf(summary.taskId),input);
     case 'comment_task':return commentTask(db,actor,idOf(summary.taskId),input);

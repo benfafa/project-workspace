@@ -7,6 +7,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { extname, join } from 'node:path';
 import type { Pool } from 'pg';
+import { registerDevelopment } from './development.js';
 import { stageWrite } from './mcp-policy.js';
 import { authenticate, registerIdentity } from './identity.js';
 import { registerProjects } from './projects.js';
@@ -94,6 +95,7 @@ export async function createApp(pool:Pool, logger=false, options?:{uploadDir?:st
     catch { fail(503,'数据库未就绪'); }
     return {ok:true};
   });
+  registerDevelopment(app,pool);
   await registerIdentity(app,pool);
   await registerProjects(app,pool);
   await registerAffairs(app,pool);

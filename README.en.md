@@ -8,6 +8,10 @@ A self-hosted, single-workspace project management app with a Chinese interface.
 
 ![Task board with synthetic test data](docs/images/tasks.png)
 
+## v0.4.0 in development
+
+Link repositories to projects, connect signed GitHub events to tasks, claim unassigned work and prepare weekly drafts via MCP. [Setup guide in Chinese](docs/DEVELOPMENT.md). Requires migration 018 on the development branch.
+
 ## v0.3.0 · Team collaboration and AI assistants
 
 This release adds task watches, mentions, replies, attachments, a filtered inbox with bulk read actions, activity history filters, and per-account dashboard preferences. Demo users demo and partner share the generated temporary password. The published v0.2.0 images do not include migrations 015–017 or these features. The MCP panel supports scoped tokens, per-account write approvals, editable batches, audit filters and client setup. See [optional MCP container](docs/MCP-DOCKER.md).

@@ -1,7 +1,7 @@
 {
   "name": "project-workspace-mcp",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0-dev",
   "type": "module",
   "engines": {
     "node": ">=22"

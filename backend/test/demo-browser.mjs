@@ -1,3 +1,4 @@
+import {createHmac} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
 import {chromium} from 'playwright-core';
@@ -39,6 +40,7 @@ try{
     return (await result.json()).data;
   };
   const projectId=(await invoke('/projects')).find(p=>p.name.includes('星港')).id;
+  const record=(await invoke('/tasks?projectId='+projectId))[0];
   const {previewId}=await invoke('/mcp/preview',{tasks:[{projectId,title:'核对客户交付清单'}]});
   await page.click('[data-action=mcp]');
   await page.click('#editor summary');
@@ -83,6 +85,24 @@ try{
   };
   await page.click('[data-action=favorite-project]');
   await page.getByRole('button',{name:'★ 已收藏'}).waitFor();
+  await page.getByRole('link',{name:'研发协作'}).click();
+  await page.locator('[data-action=bind-repo]').click();
+  await page.fill('input[name=repository]','example/service');
+  let secret;
+  page.once('dialog',async d=>{secret=d.defaultValue();await d.dismiss();});
+  await page.click('#page-form [type=submit]');
+  await page.getByText('example/service',{exact:true}).waitFor();
+  assert.equal(secret.length,64);
+  const hookId=await page.locator('[data-action=hook-url]').getAttribute('data-value');
+  const body=JSON.stringify({repository:{full_name:'example/service'},sender:{login:'demo'},
+    commits:[{id:'c'.repeat(40),author:{username:'demo'},message:'更新联调说明 PW-'+record.id}]});
+  const hook=await fetch(session.url+'/hooks/github/'+hookId,{method:'POST',body,headers:{'content-type':'application/json',
+    'x-github-event':'push','x-hub-signature-256':'sha256='+createHmac('sha256',secret).update(body).digest('hex')}});
+  assert.equal(hook.status,200);
+  await page.goto(session.url+'/#/task-detail/'+record.id);
+  await page.locator('a[href^="https://github.com/example/service/commit/"]').waitFor();
+  await page.goto(session.url+'/#/project-detail/'+projectId);
+  await page.locator('.project-pulse').waitFor();
   await page.getByRole('link',{name:'活动时间线'}).click();
   await page.locator('.activity-log li').first().waitFor();
   assert.equal(await page.locator('.activity-log li').count(),14);
