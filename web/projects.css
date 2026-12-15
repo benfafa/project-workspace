@@ -91,3 +91,22 @@ body:has(.task-drawer[open],.palette[open]) {overflow:hidden}
   .drawer-body {padding:12px}
   .project-cards {padding:10px}
 }
+
+.project-shortcuts,.series-key {display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:16px}
+.project-shortcuts .active {background:#183d65;color:white}
+.project-cards .bookmark {margin-left:auto}
+.bookmark {white-space:nowrap}
+.activity-log {padding:6px 24px 20px;list-style:none}
+.activity-log li {display:flex;gap:20px;padding:16px 0 10px 22px;position:relative;border-left:1px solid #cfdee8;overflow-wrap:anywhere}
+.activity-log li::before {content:'';position:absolute;top:22px;left:-5px;width:9px;height:9px;border-radius:50%;background:#12856f}
+.activity-log time,.activity-log p {font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.activity-log time {flex:none}
+.series-key {padding:16px 20px 0;font-size:13px}
+.series-key span::before {content:'';display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;background:currentColor}
+.series-key .added,.trend-scroll .added {color:#285acc;fill:#416fdb}
+.series-key .finished,.trend-scroll .finished {color:#107366;fill:#149781}
+.series-key .minutes,.trend-scroll .minutes {color:#895310;fill:#d99439}
+.trend-scroll {overflow-x:auto;padding-inline:15px}
+.trend-scroll svg {display:block;width:100%;min-width:680px;max-width:1100px;margin:auto}
+.trend-scroll text {text-anchor:middle;font-size:12px;fill:#456077}
+@media(max-width:680px){.activity-log li {flex-direction:column;gap:5px}}

@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/benfafa/project-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/benfafa/project-workspace/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-176b55)](LICENSE)
-[English](README.en.md) · [容器部署](#容器试点) · [参与开发](CONTRIBUTING.md) · [安全反馈](SECURITY.md)
+[English](README.en.md) · [下载 v0.2.0](https://github.com/benfafa/project-workspace/releases/tag/v0.2.0) · [Docker 镜像部署](docs/IMAGES.md) · [参与开发](CONTRIBUTING.md) · [安全反馈](SECURITY.md)
 
 为团队自托管的项目管理系统。项目经理可以拆分里程碑、安排成员和跟踪交付，成员可以在看板上更新任务、提交工时、复测缺陷。管理员可单独授权成本查看权限。
 
@@ -27,6 +27,21 @@
 </details>
 
 截图来自浏览器测试的临时数据。首次启动为空工作区，没有默认账号。外部集成默认关闭。[协作模块](docs/M3-ACCEPTANCE.md) · [专项管理](docs/M4-M5-ACCEPTANCE.md) · [集成设置](docs/CONNECTORS.md)
+
+## 项目跟踪
+
+在项目列表、卡片或项目概览中点击「☆ 收藏」，从总览进入个人收藏或最近访问。记录按账号保存，撤销项目权限后该项目不再出现在列表里。
+
+- **活动时间线**展示最近 60 条可见操作，点击任务名称查看详情。仅展示讨论动作，正文留在任务内。
+- **数据趋势**按北京时间显示最近 14 天的新增任务、完成次数与工时。重复完成按次计算。工时按工作日期汇总，包含草稿，不含已驳回记录。统计限当前可见且未归档的任务。
+
+<details>
+<summary>查看项目动态和趋势图</summary>
+
+![项目活动时间线](docs/images/activity.png)
+![任务变化和填报工时](docs/images/trends.png)
+
+</details>
 
 ## 快捷操作
 

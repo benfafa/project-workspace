@@ -36,6 +36,7 @@ export async function dashboard(ctx) {
     <strong>${esc(p.name)}</strong><span>${p.done} / ${p.total}</span>
     <progress aria-label="已完成任务" value="${p.done}" max="${p.total}"></progress></a>`).join('');
   return head('总览看板',`${ctx.user.name} · ${day} · 星期${'日一二三四五六'[new Date().getDay()]}`,
+    (ctx.has('projects')&&ctx.can('project:view')?link('projects?group=stars','我的收藏','button')+link('projects?group=recent','最近访问','button'):'')+
     (ctx.has('notifications')?link('notifications',`通知（${summary.unreadNotifications||0}）`,'button'):'')+
     (ctx.has('approvals')?link('approvals?tab=pending',`待审批（${summary.pendingApprovals||0}）`,'button'):'')+
     (ctx.has('team-schedule')?link('team-schedule','查看排期','button'):''))+

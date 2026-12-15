@@ -1,3 +1,4 @@
+import { registerInsights } from './project-insights.js';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { type Actor, asObject, audit, fail, idOf, ok, requireAction, tx } from './platform.js';
@@ -11,6 +12,7 @@ import { activeSpecialistWork } from './admin.js';
 const statuses = ['developing','testing','releasing','maintaining','paused','completed'] as const;
 
 export interface ProjectRow {
+  favorite: boolean; visitedAt: Date | null;
   id: string; name: string; code: string; description: string; priority: string;
   status: string; managerId: string; manager: string; departmentId: string | null; departmentName: string;
   startDate: string | null; endDate: string | null; members: number; progress: number;
@@ -20,7 +22,7 @@ export interface ProjectRow {
 export async function listProjects(db: DB, actor: Actor, projectId?: string): Promise<ProjectRow[]> {
   requireAction(actor, 'project:view');
   const result = await db.query<ProjectRow>(`
-    SELECT p.id,p.name,p.code,p.description,p.priority,p.status,
+    SELECT p.id,p.name,p.code,p.description,p.priority,p.status,COALESCE(pref.favorite,false) AS favorite,pref.visited_at AS "visitedAt",
       p.manager_id AS "managerId",m.name AS manager,p.department_id AS "departmentId",
       COALESCE(d.name,'') AS "departmentName",p.start_date AS "startDate",p.end_date AS "endDate",
       p.custom_fields AS "customFields",p.version,p.created_at AS "createdAt",p.updated_at AS "updatedAt",
@@ -29,8 +31,9 @@ export async function listProjects(db: DB, actor: Actor, projectId?: string): Pr
         WHERE t.project_id=p.id AND $5::boolean AND ${canSeeTask}),0) AS progress
       ${actor.actions.includes('cost:view') ? ',(p.budget / 10000)::float8 AS budget' : ''}
     FROM projects p JOIN members m ON m.id=p.manager_id LEFT JOIN departments d ON d.id=p.department_id
+    LEFT JOIN personal_projects pref ON pref.project_id=p.id AND pref.account_id=$6
     WHERE ${canSeeProject} AND ($4::uuid IS NULL OR p.id=$4)
-    ORDER BY p.created_at DESC,p.id`, [...accessArgs(actor), projectId ?? null, actor.actions.includes('task:view')]);
+    ORDER BY p.created_at DESC,p.id`, [...accessArgs(actor), projectId ?? null, actor.actions.includes('task:view'),actor.id]);
   return result.rows.map(p => ({ ...p, canManage: actor.actions.includes('project:edit') && canManage(actor,p.managerId) }));
 }
 
@@ -135,6 +138,7 @@ type Path = { id:string; childId:string };
 const prefix = '/api/v1/projects';
 
 export async function registerProjects(app: FastifyInstance, pool: Pool) {
+  registerInsights(app,pool);
   app.get(prefix,async req => ok(await listProjects(pool,req.actor)));
   app.get<{Params: Path}>(prefix+'/:id', async req => ok(await detail(pool,req.actor,idOf(req.params.id))));
   app.post(prefix, async req => ok(await tx(pool,db=>saveProject(db,req.actor,asObject(req.body)))));

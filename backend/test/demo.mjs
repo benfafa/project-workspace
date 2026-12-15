@@ -50,7 +50,13 @@ export async function demo(){
             VALUES (pid,titles[j],people[owners[j]],lead_id,current_date+days[j]-3,current_date+days[j]+i-1,current_date+days[j]+i-1,
               CASE WHEN j<i+3 THEN 'completed' ELSE phases[j] END,
               CASE WHEN j<i+3 THEN 100 ELSE (ARRAY[100,100,100,65,35,90,0,0])[j] END,
-              480,CASE WHEN j=4 THEN 'high' ELSE 'medium' END,now()-(9-j)*interval '1 day') RETURNING id INTO tid;
+              480,CASE WHEN j=4 THEN 'high' ELSE 'medium' END,now()-(15-j)*interval '1 day') RETURNING id INTO tid;
+            INSERT INTO task_events(task_id,actor_id,action,detail,created_at)
+              SELECT id,lead_id,'task.create','{}',created_at FROM tasks WHERE id=tid;
+            INSERT INTO task_events(task_id,actor_id,action,detail,created_at)
+              SELECT id,assignee_id,'task.status_changed',
+                jsonb_build_object('previousStatus','pending','status',status,'previousProgress',0,'progress',progress),
+                now()-(7-j)*interval '1 day' FROM tasks WHERE id=tid AND status<>'pending';
             IF j<=4 THEN
               INSERT INTO time_entries(task_id,member_id,work_date,minutes,description,status)
               VALUES(tid,people[owners[j]],current_date+days[j],240,titles[j],'draft');

@@ -80,6 +80,27 @@ test('隔离环境 · 新建到恢复',async t=>{
     assert.deepEqual((await stranger('GET','/team-schedule?from=2028-02-29&to=2028-03-01')).groups,[]);
     assert.equal((await user('GET','/search?q='+encodeURIComponent('跨月'))).results[0].id,task.id);
   });
+  await t.test('收藏及访问按账号隔离，项目动态和趋势遵循可见范围',async()=>{
+    const path='/projects/'+project.id;
+    await stranger('GET',path+'/insights',undefined,404);
+    await stranger('PUT',path+'/visit',{},404);
+    await stranger('PUT',path+'/favorite',{favorite:true},404);
+    await user('PUT',path+'/favorite',{favorite:'yes'},400);
+    await user('PUT',path+'/favorite',{favorite:true});
+    await user('PUT',path+'/visit',{});
+    const mine=await user('GET',path);
+    assert.ok(mine.favorite&&mine.visitedAt);
+    assert.equal((await pm('GET',path)).favorite,false);
+    assert.equal((await pm('GET',path)).visitedAt,null);
+    await user('PUT',path+'/favorite',{favorite:false});
+    assert.equal((await user('GET',path)).visitedAt,mine.visitedAt);
+    const data=await user('GET',path+'/insights');
+    assert.ok(data.events.some(e=>e.action==='task.create'&&e.title===task.title));
+    assert.ok(data.events.some(e=>e.action==='project.create'));
+    assert.ok(!data.events.some(e=>'detail' in e));
+    assert.equal(data.trend.length,14);
+    assert.equal(data.trend.at(-1).added,1);
+  });
   await t.test('改期与并发冲突，按周交集选取闰日',async()=>{
     const getPeriod=()=>user('GET','/team-schedule?from=2028-02-29&to=2028-02-29&groupBy=project');
     assert.equal((await getPeriod()).groups[0].tasks[0].id,task.id);

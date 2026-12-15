@@ -26,6 +26,33 @@ try{
   if(process.env.DOC_SCREENSHOTS==='1'){
     await page.screenshot({path:'docs/images/project.png',animations:'disabled',style:'.toast { visibility:hidden }'});
   }
+  const capture=async name=>{
+    if(process.env.DOC_SCREENSHOTS==='1')await page.screenshot({path:'docs/images/'+name+'.png',animations:'disabled'});
+  };
+  await page.click('[data-action=favorite-project]');
+  await page.getByRole('button',{name:'★ 已收藏'}).waitFor();
+  await page.getByRole('link',{name:'活动时间线'}).click();
+  await page.locator('.activity-log li').first().waitFor();
+  assert.equal(await page.locator('.activity-log li').count(),14);
+  await capture('activity');
+  await page.getByRole('link',{name:'数据趋势'}).click();
+  await page.locator('.series-key').first().waitFor();
+  assert.match(await page.locator('.series-key').first().innerText(),/完成次数 · 3/);
+  assert.match(await page.locator('.series-key').last().innerText(),/16 h/);
+  assert.equal(await page.locator('tbody tr').count(),14);
+  await capture('trends');
+  await page.setViewportSize({width:390,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.setViewportSize({width:1440,height:960});
+  await page.getByRole('link',{name:'返回列表',exact:true}).click();
+  await page.getByRole('link',{name:'我的收藏',exact:true}).click();
+  await page.getByRole('heading',{name:'项目清单 · 1'}).waitFor();
+  await page.getByRole('button',{name:'★ 已收藏'}).click();
+  await page.getByRole('heading',{name:'项目清单 · 0'}).waitFor();
+  await page.getByRole('link',{name:'最近访问',exact:true}).click();
+  await page.getByRole('heading',{name:'项目清单 · 1'}).waitFor();
+  await page.getByRole('link',{name:'星港 · 客户服务台',exact:true}).click();
+  await page.locator('.project-pulse').waitFor();
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   await page.getByRole('link',{name:'查看全部',exact:true}).first().click();

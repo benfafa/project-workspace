@@ -1,5 +1,6 @@
+import {timeline,trends} from './insights.js';
 import {
-  today, esc, head, btn, link, empty, panel, table, tabs, kv, state, badge, range, filters, input, filter,
+  fmtDateTime, today, esc, head, btn, link, empty, panel, table, tabs, kv, state, badge, range, filters, input, filter,
   field, grid, select, date, checks, dialog, confirmChange, notify, named, customForm, customValues,
   customRows, projects as statuses, priorities, dictionary, exportCsv
 } from '../core.js';
@@ -42,9 +43,14 @@ async function edit(ctx, p={}) {
   });
 }
 
+const bookmark=p=>btn('favorite-project',p.favorite?'★ 已收藏':'☆ 收藏',p.id,'button bookmark');
 function registerProjects(ctx,rows) {
   const find = id=>rows.find(p=>p.id===id);
   Object.assign(ctx.actions,{
+    'favorite-project':async id=>{
+      await ctx.api.put('/projects/'+id+'/favorite',{favorite:!find(id).favorite});
+      await ctx.refresh();
+    },
     'new-project':()=>edit(ctx),
     'edit-project':id=>edit(ctx,find(id)),
     'archive-project':id=>{
@@ -63,8 +69,13 @@ export async function projects(ctx) {
   const rows=await ctx.api.get('/projects');
   registerProjects(ctx,rows);
   const labels=projectLabels(ctx), priority=dictionary(ctx,'priority',priorities);
-  const {q='',status,managerId,view}=ctx.q;
-  const matching=list=>list.filter(p=>(!status||p.status===status)&&(!managerId||p.managerId===managerId)&&
+  const {q='',status,managerId,view,group='all'}=ctx.q;
+  const shortcuts='<nav class="project-shortcuts">'+[['all','全部项目'],['stars','我的收藏'],['recent','最近访问']].map(([key,name])=>
+    link(ctx.url({group:key==='all'?null:key}),name,'button'+(group===key?' active':''))).join('')+'</nav>';
+  const recent=p=>group==='recent'?`<small class="subtle">上次访问 ${esc(fmtDateTime(p.visitedAt))}</small>`:'';
+  const choose=list=>group==='stars'?list.filter(p=>p.favorite):group==='recent'?
+    list.filter(p=>p.visitedAt).sort((a,b)=>b.visitedAt.localeCompare(a.visitedAt)):list;
+  const matching=list=>choose(list).filter(p=>(!status||p.status===status)&&(!managerId||p.managerId===managerId)&&
     [p.name,p.code,p.manager,p.departmentName].some(v=>v?.toLowerCase().includes(q.trim().toLowerCase())));
   const matches=matching(rows);
   const create=ctx.can('project:create')?btn('new-project','新建项目','','button primary'):'';
@@ -92,19 +103,19 @@ export async function projects(ctx) {
     'projects'+(['cards','gantt'].includes(view)?'?view='+view:''));
   const cards=()=>matches.length?`<div class="project-cards">${matches.map(p=>`
     <article>
-      <header><span>${esc(p.code)}</span>${state(p.status,labels)}</header>
-      <h2>${link(detail(p.id),p.name)}</h2>
+      <header><span>${esc(p.code)}</span>${bookmark(p)}${state(p.status,labels)}</header>
+      <h2>${link(detail(p.id),p.name)}</h2>${recent(p)}
       <p>${esc(p.manager)} 负责 · ${esc(p.members)} 人 · ${esc(priority[p.priority]||p.priority)}优先级</p>
       ${ctx.has('tasks')&&ctx.can('task:view')?`<div class="card-progress">任务平均进度 ${progress(p)}</div>`:''}
       <footer><span>${range(p)}</span>${p.canManage?btn('edit-project','编辑',p.id,'link'):''}</footer>
     </article>`).join('')}</div>`:empty('没有匹配的项目','请调整筛选条件。');
   const content=view==='cards'?cards():view==='gantt'?gantt(ctx,matches,true):table(['项目名称','负责人','状态','优先级','进度','起止日期','成员','操作'],
     matches.map(p=>[
-      link(detail(p.id),p.name)+`<div class="subtle">${esc(p.code)}</div>`,
+      link(detail(p.id),p.name)+`<div class="subtle">${esc(p.code)}</div>${recent(p)}`,
       esc(p.manager),state(p.status,labels),state(p.priority,priority),progress(p),range(p),esc(p.members),
-      `<div class="row-actions">${link(detail(p.id),'详情')}${p.canManage?btn('edit-project','编辑',p.id,'link'):''}</div>`
+      `<div class="row-actions">${bookmark(p)}${link(detail(p.id),'详情')}${p.canManage?btn('edit-project','编辑',p.id,'link'):''}</div>`
     ]),empty('没有匹配的项目','请调整筛选条件。'));
-  return title+navigation+filterForm+panel((view==='gantt'?'项目甘特图':view==='cards'?'项目卡片':'项目清单')+' · '+matches.length,content,
+  return title+navigation+shortcuts+filterForm+panel((view==='gantt'?'项目甘特图':view==='cards'?'项目卡片':'项目清单')+' · '+matches.length,content,
     matches.length?btn('export-projects','导出 CSV'):'');
 }
 
@@ -199,12 +210,13 @@ export async function projectDetail(ctx) {
   if(!ctx.id)return empty('缺少项目编号','',link('projects','返回项目管理'));
   const path='/projects/'+encodeURIComponent(ctx.id);
   const [p,members]=await Promise.all([ctx.api.get(path),ctx.api.get(path+'/members')]);
+  await ctx.api.put(path+'/visit',{});
   registerProjects(ctx,[p]);
   const canViewTasks=ctx.has('tasks')&&ctx.can('task:view');
-  const choices={overview:'项目概览',...(canViewTasks?{tasks:'任务清单',gantt:'甘特图'}:{}),members:'项目成员',milestones:'里程碑',versions:'版本'};
+  const choices={overview:'项目概览',...(canViewTasks?{tasks:'任务清单',gantt:'甘特图',trends:'数据趋势'}:{}),activity:'活动时间线',members:'项目成员',milestones:'里程碑',versions:'版本'};
   const current=Object.hasOwn(choices,ctx.q.tab)?ctx.q.tab:'overview';
   const nav=tabs(Object.entries(choices).map(([key,label])=>[detail(p.id)+'?tab='+key,label,key]),current);
-  const actions=link('projects','返回列表','button')+
+  const actions=bookmark(p)+link('projects','返回列表','button')+
     (ctx.has('requirements')&&ctx.can('requirement:view')?link('requirements?projectId='+p.id,'项目需求','button'):'')+
     (ctx.has('testing')&&ctx.can('qa:view')?link('testing?projectId='+p.id,'项目测试','button'):'')+
     (ctx.has('documents')&&ctx.can('document:view')?link('documents?projectId='+p.id,'项目文档','button'):'')+
@@ -212,7 +224,11 @@ export async function projectDetail(ctx) {
     (p.canManage?btn('edit-project','编辑项目',p.id,'button primary'):'');
   const title=head(p.name,p.code+'　·　'+p.manager+' 负责　·　'+(projectLabels(ctx)[p.status]||statuses[p.status]),actions);
   let content;
-  if(current==='members') content=memberPanel(ctx,p,members);
+  if(current==='activity'||current==='trends'){
+    const data=await ctx.api.get(path+'/insights');
+    content=current==='activity'?timeline(ctx,data.events):trends(data.trend);
+  }
+  else if(current==='members') content=memberPanel(ctx,p,members);
   else if(current==='versions'||current==='milestones') content=await childPanel(ctx,p,members,current);
   else {
     const [rows,milestones]=await Promise.all([

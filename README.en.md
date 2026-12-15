@@ -6,6 +6,12 @@ A self-hosted, single-workspace project management app with a Chinese interface.
 
 ![Task board with synthetic test data](docs/images/tasks.png)
 
+## Project tracking and images
+
+Star projects and revisit recently opened projects from the dashboard. Project details include a timeline of up to 60 visible events and 14-day charts for new tasks, completions and logged hours. Hours include drafts and exclude rejected entries.
+
+Download the Linux amd64 or arm64 Docker archive and SHA256SUMS from [v0.2.0](https://github.com/benfafa/project-workspace/releases/tag/v0.2.0). Verify the archive and import it using docker load. See the [image deployment guide](docs/IMAGES.md).
+
 ## Shortcuts
 
 Press Ctrl+K or Command+K to find a menu or record. Use the arrow keys and Enter to navigate. Open a task from the board to edit or comment in the side panel, then press Escape to return. Project cards share filters with list and Gantt views.
