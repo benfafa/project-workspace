@@ -1,10 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { asObject, fail, idOf, ok, tx } from './platform.js';
-import { option, type Body, type DB } from './project-utils.js';
+import { accessArgs,canSeeProject,canSeeTask,idsOf, option, type Body, type DB } from './project-utils.js';
 
 export const notificationCategories = [
-  'approval', 'requirement', 'timesheet', 'report', 'document', 'knowledge', 'announcement', 'evaluation', 'system'
+  'task','approval', 'requirement', 'timesheet', 'report', 'document', 'knowledge', 'announcement', 'evaluation', 'system'
 ] as const;
 export type NotificationCategory = typeof notificationCategories[number];
 
@@ -57,27 +57,44 @@ export async function registerNotifications(app: FastifyInstance, pool: Pool) {
     const limit = q.limit ? Number(q.limit) : 100;
     if (!Number.isInteger(limit) || limit < 1 || limit > 200) fail(400, '分页参数无效');
 
-    const [itemsRes, unreadCount] = await Promise.all([
+    const page=Number(q.page??1);
+    if(!Number.isSafeInteger(page)||page<1||page>1000000)fail(400,'页码无效');
+    const [itemsRes, unreadCount, counts] = await Promise.all([
       pool.query(
-        `SELECT n.id, n.category, n.title, n.content, n.route, n.target_type AS "targetType",
+        `SELECT n.id, n.category, n.title,
+                CASE WHEN n.category='task' THEN COALESCE(v.title,'任务已不可访问') ELSE n.content END AS content,
+                CASE WHEN n.category='task' AND v.id IS NULL THEN '' ELSE n.route END AS route, n.target_type AS "targetType",
                 n.target_id AS "targetId", n.read_at AS "readAt", n.created_at AS "createdAt",
                 n.sender_id AS "senderId", COALESCE(m.name, '系统') AS "senderName"
          FROM notifications n
          LEFT JOIN members m ON m.id = n.sender_id
+         LEFT JOIN LATERAL (
+           SELECT t.id,p.name||' · '||t.title AS title FROM tasks t JOIN projects p ON p.id=t.project_id
+           WHERE n.category='task' AND t.id=n.target_id AND $8 AND ${canSeeProject} AND ${canSeeTask}
+         ) v ON true
          WHERE n.recipient_id = $1
-           AND ($2::boolean = false OR n.read_at IS NULL)
-           AND ($3::text IS NULL OR n.category = $3)
+           AND ($4::boolean = false OR n.read_at IS NULL)
+           AND ($5::text IS NULL OR n.category = $5)
          ORDER BY n.created_at DESC, n.id DESC
-         LIMIT $4`,
-        [req.actor.memberId, unreadOnly, category, limit]
+         LIMIT $6 OFFSET $7`,
+        [...accessArgs(req.actor),unreadOnly,category,limit+1,(page-1)*limit,
+          req.actor.menus.includes('tasks')&&req.actor.actions.includes('project:view')&&req.actor.actions.includes('task:view')]
       ),
-      countUnreadNotifications(pool, req.actor.memberId)
+      countUnreadNotifications(pool, req.actor.memberId),
+      pool.query('SELECT category,count(*)::int n FROM notifications WHERE recipient_id=$1 AND read_at IS NULL GROUP BY category',[req.actor.memberId])
     ]);
 
     return ok({
-      items: itemsRes.rows.map(r => ({ ...r, read: r.readAt !== null })),
+      byCategory:Object.fromEntries(counts.rows.map(r=>[r.category,r.n])),hasMore:itemsRes.rows.length>limit,items: itemsRes.rows.slice(0,limit).map(r => ({ ...r, read: r.readAt !== null })),
       unreadCount
     });
+  });
+
+  app.put(prefix+'/read-selected',async req=>{
+    const ids=idsOf(asObject(req.body).ids);
+    if(!ids.length)fail(400,'请选择消息');
+    const updated=await pool.query('UPDATE notifications SET read_at=now() WHERE recipient_id=$1 AND id=ANY($2::uuid[]) AND read_at IS NULL',[req.actor.memberId,ids]);
+    return ok({updated:updated.rowCount});
   });
 
   app.put(prefix + '/read-all', async req => {

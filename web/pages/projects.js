@@ -1,6 +1,6 @@
 import {timeline,trends} from './insights.js';
 import {
-  fmtDateTime, today, esc, head, btn, link, empty, panel, table, tabs, kv, state, badge, range, filters, input, filter,
+  query, fmtDateTime, today, esc, head, btn, link, empty, panel, table, tabs, kv, state, badge, range, filters, input, filter,
   field, grid, select, date, checks, dialog, confirmChange, notify, named, customForm, customValues,
   customRows, projects as statuses, priorities, dictionary, exportCsv
 } from '../core.js';
@@ -225,8 +225,8 @@ export async function projectDetail(ctx) {
   const title=head(p.name,p.code+'　·　'+p.manager+' 负责　·　'+(projectLabels(ctx)[p.status]||statuses[p.status]),actions);
   let content;
   if(current==='activity'||current==='trends'){
-    const data=await ctx.api.get(path+'/insights');
-    content=current==='activity'?timeline(ctx,data.events):trends(data.trend);
+    const data=await ctx.api.get(path+'/insights?'+query(current==='activity'?ctx.q:{}));
+    content=current==='activity'?timeline(ctx,data,members):trends(data.trend);
   }
   else if(current==='members') content=memberPanel(ctx,p,members);
   else if(current==='versions'||current==='milestones') content=await childPanel(ctx,p,members,current);

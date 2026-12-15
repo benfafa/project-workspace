@@ -1,9 +1,10 @@
 // Each preview owns its cluster, uploads and credentials. No external pool is accepted.
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { tx } from '../dist/platform.js';
 import { cluster } from './cluster.mjs';
 import { migrate } from '../dist/database.js';
-import { createAdmin } from '../dist/identity.js';
+import { createAdmin,insertAccount } from '../dist/identity.js';
 import { createApp } from '../dist/app.js';
 
 export async function demo(){
@@ -65,6 +66,10 @@ export async function demo(){
         END LOOP;
       END $$;
     `);
+    await tx(pg.pool,async db=>{
+      const member=(await db.query("SELECT id FROM members WHERE name='苏禾'")).rows[0];
+      await insertAccount(db,member.id,{username:'partner',password,roleCode:'member'});
+    });
     app=await createApp(pg.pool,false,{uploadDir:join(pg.dir,'uploads')});
     const url=await app.listen({host:'127.0.0.1',port:0});
     return {url,password,close,dir:pg.dir};

@@ -218,3 +218,9 @@ progress { height:6px; width:96px; max-width:100%; accent-color:var(--blue); ver
   .pulse strong {font-size:26px}
   .pulse span {font-size:12px}
 }
+
+.desk.single-desk,.desk:has(>div:only-child),.desk:has(>div:empty){grid-template-columns:minmax(0,1fr)}
+.personal-stats{display:flex;align-items:center;flex-wrap:wrap;gap:12px 24px;padding:16px 20px;background:white;border:1px solid var(--line);border-radius:12px;margin-bottom:16px;font-size:13px}
+.personal-stats a{margin-left:auto}
+.discussion blockquote{margin:10px 0;padding:10px;border-left:3px solid #12856f;background:#f2f6fb;overflow-wrap:anywhere}
+.discussion .row-actions{color:#215fa2;font-size:13px}

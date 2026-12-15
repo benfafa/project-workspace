@@ -1,3 +1,4 @@
+import {alertTask} from './task-alerts.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -7,7 +8,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { type Actor, audit, fail, idOf, ok, requireAction, tx } from './platform.js';
 import {
-  type Body, type DB, accessArgs, canManage, canSeeProject, fields, getProject, option, readId, text
+  type Body, type DB, accessArgs, canManage, canSeeProject, canSeeTask, fields, getProject, option, readId, text
 } from './project-utils.js';
 
 const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
@@ -20,7 +21,11 @@ export function resolveUploadDir(override?: string): string {
   return join(home, 'uploads');
 }
 
-export const canSeeDocument = `d.archived_at IS NULL AND (
+export const canSeeDocument = `d.archived_at IS NULL AND (d.task_id IS NULL OR EXISTS (
+  SELECT 1 FROM tasks t JOIN accounts a ON a.member_id=$1 JOIN account_roles ar ON ar.account_id=a.id
+  WHERE t.id=d.task_id AND t.project_id=d.project_id AND ${canSeeTask}
+    AND (SELECT count(*) FROM role_permissions rp WHERE rp.role_code=ar.role_code AND permission_key IN ('task:view','project:view'))=2
+)) AND (
   d.visibility = 'public'
   OR (d.visibility = 'personal' AND (d.uploaded_by = $1::uuid OR $2::text = 'all'))
   OR (d.visibility = 'project' AND EXISTS (
@@ -172,7 +177,14 @@ export async function registerDocuments(app: FastifyInstance, pool: Pool, upload
 
     try {
       const created = await tx(pool, async db => {
-        if (projectId) await getProject(db, req.actor, projectId, false);
+        const taskId=readId(form.get('taskId'));
+        if (projectId) await getProject(db, req.actor, projectId, !!taskId);
+        if(taskId){
+          requireAction(req.actor,'task:view');
+          requireAction(req.actor,'task:edit');
+          const found=await db.query(`SELECT 1 FROM tasks t WHERE t.id=$3 AND t.project_id=$4 AND ${canSeeTask}`,[req.actor.memberId,req.actor.scope,taskId,projectId]);
+          if(!found.rowCount)fail(404,'任务不属于当前项目或不可访问');
+        }
         const customFields = await fields(db, 'document', customFieldsInput ? { customFields: customFieldsInput } : {});
         const { rows: [row] } = await db.query<{ id: string }>(
           `INSERT INTO documents(
@@ -185,6 +197,11 @@ export async function registerDocuments(app: FastifyInstance, pool: Pool, upload
             mimeType, fileBytes.length, sha256, storageKey, JSON.stringify(customFields), req.actor.memberId
           ]
         );
+        if(taskId){
+          await db.query('UPDATE documents SET task_id=$2 WHERE id=$1',[row.id,taskId]);
+          await db.query("INSERT INTO task_events(task_id,actor_id,action) VALUES($1,$2,'task.file')",[taskId,req.actor.memberId]);
+          await alertTask(db,req.actor,taskId,'task.file');
+        }
         await audit(db, req.actor, 'document.upload', row.id, { projectId, visibility, filename, size: fileBytes.length });
         return (await listDocuments(db, req.actor, { id: row.id }))[0];
       });

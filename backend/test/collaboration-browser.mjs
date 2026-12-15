@@ -52,7 +52,7 @@ try {
   await adminApi('POST', '/team/members', { name: '王外部', username: 'out1', roleCode: 'member', password });
   const pmApi = await apiClient('pm1');
   const project = await pmApi('POST', '/projects', { name: '星辰协作项目', memberIds: [devMember.id] });
-  await pmApi('POST', '/tasks', { projectId: project.id, title: 'M3 联调任务', assigneeId: devMember.id, startDate: '2026-12-14', endDate: '2026-12-18' });
+  const collabTask=await pmApi('POST', '/tasks', { projectId: project.id, title: 'M3 联调任务', assigneeId: devMember.id, startDate: '2026-12-14', endDate: '2026-12-18' });
 
   const executablePath = process.env.CHROME_PATH || (process.platform === 'darwin'
     ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
@@ -208,6 +208,50 @@ try {
   await dev.click('[data-route=evaluations]');
   await dev.getByText('推进高效').waitFor();
 
+  const capture=async (page,name)=>{
+    if(process.env.DOC_SCREENSHOTS==='1')await page.screenshot({path:'docs/images/'+name+'.png',animations:'disabled',style:'.toast{visibility:hidden}'});
+  };
+  const detail=base+'/#/task-detail/'+collabTask.id;
+  await dev.goto(detail);
+  await dev.click('[data-action=watch-task]');
+  await dev.getByText('取消关注',{exact:true}).waitFor();
+  await pm.goto(detail);
+  await pm.click('[data-action=new-discussion]');
+  await pm.fill('#page-form [name=content]','请核对附件');
+  await pm.check('#page-form [name=mentions][value="'+devMember.id+'"]');
+  await pm.click('#page-form [type=submit]');
+  await pm.getByText('请核对附件',{exact:true}).waitFor();
+  await pm.click('[data-action=task-upload]');
+  await pm.setInputFiles('#page-form [name=file]',{name:'样本.txt',mimeType:'text/plain',buffer:Buffer.from('demo')});
+  await pm.click('#page-form [type=submit]');
+  await pm.locator('[data-action=task-download]').waitFor();
+  const fileId=await pm.locator('[data-action=task-download]').getAttribute('data-value');
+  assert.equal((await outsider.request.get(base+'/api/v1/documents/'+fileId+'/download')).status(),404);
+  await dev.goto(base+'/#/notifications?category=task&unread=1');
+  await dev.getByText('有人在任务讨论中提到了你').waitFor();
+  await dev.locator('tr').filter({hasText:'新附件'}).locator('[name=notice]').check();
+  await capture(dev,'inbox');
+  await dev.click('[data-action=mark-selected]');
+  await dev.locator('tr').filter({hasText:'新附件'}).waitFor({state:'hidden'});
+  await dev.click('[data-action=open-message]');
+  await dev.locator('.discussion').getByText('回复',{exact:true}).click();
+  await dev.fill('#page-form [name=content]','已确认');
+  await dev.click('#page-form [type=submit]');
+  await dev.locator('.discussion blockquote').waitFor();
+  const downloaded=dev.waitForEvent('download');
+  await dev.click('[data-action=task-download]');
+  assert.equal((await downloaded).suggestedFilename(),'样本.txt');
+  await dev.goto(base+'/#/dashboard');
+  await dev.click('[data-action=custom-dashboard]');
+  await capture(dev,'preferences');
+  await dev.selectOption('#page-form [name=columns]','1');
+  await dev.uncheck('[name=widgets][value=summary]');
+  await dev.click('#page-form [type=submit]');
+  await dev.locator('.single-desk').waitFor();
+  await dev.reload();
+  await dev.locator('.single-desk').waitFor();
+  assert.equal(await dev.locator('.pulse').count(),0);
+  console.log('任务提醒、附件、回复、选中已读、通知跳转和工作台布局持久化通过');
   finishNetworkCheck();
   assert.deepEqual(problems, [], '浏览器验收发现问题: ' + problems.join('; '));
   console.log('M3 协作浏览器验收通过');

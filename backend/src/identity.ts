@@ -41,7 +41,7 @@ function usernameOf(value: unknown): string {
   return value.trim();
 }
 
-async function insertAccount(db: PoolClient, memberId: string, input: Record<string,unknown>) {
+export async function insertAccount(db: PoolClient, memberId: string, input: Record<string,unknown>) {
   const username = usernameOf(input.username);
   const hash = await hashPassword(input.password);
   const role = input.roleCode ?? 'member';

@@ -317,7 +317,7 @@ export async function tasks(ctx) {
     return head('任务看板')+empty('还没有可用项目',canCreate?'请先创建项目，再添加任务。':'请联系项目负责人将你加入项目。',canCreate?link('projects','去创建项目','button primary'):'');
   }
   const all=view==='board'?Object.values(data).flat():data;
-  const matching=rows=>rows.filter(t=>(!priority||t.priority===priority)&&(!status||t.status===status)&&
+  const matching=rows=>rows.filter(t=>(scope!=='watching'||t.watching)&&(!priority||t.priority===priority)&&(!status||t.status===status)&&
     [t.title,t.projectName,t.assignee,t.tag].some(v=>v?.toLowerCase().includes(q.trim().toLowerCase())));
   const items=matching(all);
   registerTaskActions(ctx,items,projects);
@@ -345,7 +345,7 @@ export async function tasks(ctx) {
   const controls=tabs([[ctx.url({view:null}),'看板','board'],[ctx.url({view:'list'}),'任务清单','list'],[ctx.url({view:'gantt'}),'甘特图','gantt']],view)+
     filters(input(q,'标题、项目、标签或负责人')+
       filter('projectId','项目',[['','全部项目'],...named(projects)],projectId)+
-      filter('scope','范围',{'':'全部任务',mine:'我负责或参与的'},scope)+
+      filter('scope','范围',{'':'全部任务',mine:'我负责或参与的',watching:'我关注的'},scope)+
       filter('status','状态',{'':'全部状态',...statusNames},status)+
       filter('priority','优先级',{'':'全部优先级',...priorityNames},priority),'tasks?view='+view);
   if(!items.length && (q||scope||priority||status||projectId))return title+controls+empty('当前筛选范围暂无任务','请调整筛选条件，或在当前项目中新建任务。');
@@ -354,12 +354,18 @@ export async function tasks(ctx) {
 }
 
 
-function discussions(ctx,t) {
+function discussions(ctx,t,members) {
   const path='/tasks/'+t.id+'/discussions';
-  ctx.actions['new-discussion']=()=>dialog(ctx,'发表讨论',
+  ctx.actions['new-discussion']=replyTo=>dialog(ctx,replyTo?'回复讨论':'发表讨论',
     select('category','分类',comments,'discussion')+
-    field('content','讨论内容','',{type:'textarea',required:true,attrs:'maxlength="10000"'}),
-    async v=>{await ctx.api.post(path,v);return '讨论已发表';},'发表');
+    field('content','讨论内容','',{type:'textarea',required:true,attrs:'maxlength="10000"'})+
+    checks('mentions','@ 提醒成员',members.filter(m=>m.status==='active'&&m.id!==ctx.user.memberId&&t.mentionable.includes(m.id)).map(m=>[m.id,m.name])),
+    async (v,form)=>{await ctx.api.post(path,{...v,replyTo:replyTo||null,mentions:new FormData(form).getAll('mentions')});return '讨论已发表';},'发表');
+  const quote=c=>{
+    if(!c.replyTo)return '';
+    const parent=t.discussions.find(d=>d.id===c.replyTo);
+    return `<blockquote>${parent?esc(parent.user+' · '+parent.content.slice(0,120)):'原讨论已删除'}</blockquote>`;
+  };
   ctx.actions['remove-discussion']=id=>confirmChange(ctx,'删除讨论','确认删除这条讨论？',async()=>{
     await ctx.api.del(path+'/'+id); return '讨论已删除';
   });
@@ -367,12 +373,13 @@ function discussions(ctx,t) {
   const content=t.discussions.map(c=>`<article class="discussion">
     <header><strong>${esc(c.user)}</strong>${badge(Object.hasOwn(comments,c.category)?comments[c.category]:c.category)}
       <time class="subtle">${esc(fmtDateTime(c.time))}</time>${moderator||(ctx.can('task:edit')&&c.memberId===ctx.user.memberId)?btn('remove-discussion','删除',c.id,'link danger'):''}</header>
-    <p class="detail-desc">${esc(c.content)}</p></article>`).join('');
+    ${quote(c)}<p class="detail-desc">${esc(c.content)}</p>
+    <div class="row-actions">${esc(c.mentionNames.map(name=>'@'+name).join(' '))}${ctx.can('task:edit')?btn('new-discussion','回复',c.id,'link'):''}</div></article>`).join('');
   return panel('讨论 · '+t.discussions.length,content||empty('还没有讨论'),ctx.can('task:edit')?btn('new-discussion','发表讨论'):'');
 }
 
 function historyPanel(t) {
-  const types={'task.create':'创建任务','task.update':'更新任务','task.status_changed':'变更状态',
+  const types={'task.file':'上传附件','task.create':'创建任务','task.update':'更新任务','task.status_changed':'变更状态',
     'task.comment':'发表讨论','task.comment.remove':'删除讨论'};
   const entries=t.events.map(event=>{
     const {status,previousStatus,progress,previousProgress}=event.detail;
@@ -396,7 +403,11 @@ export async function taskDetail(ctx) {
   registerTaskActions(ctx,[t,...siblings],[project]);
   const status=labels(ctx),priority=priorityLabels(ctx);
   const canArchive=ctx.can('task:delete')&&(manages(ctx,t)||ctx.user.memberId===t.assigneeId);
-  const actionBar=link('tasks?projectId='+t.projectId,'项目看板','button')+
+  ctx.actions['watch-task']=async()=>{
+    await ctx.api.put('/tasks/'+t.id+'/watch',{watching:!t.watching});
+    await ctx.refresh();
+  };
+  const actionBar=btn('watch-task',t.watching?'取消关注':'关注任务')+link('tasks?projectId='+t.projectId,'项目看板','button')+
     (canArchive?btn('archive-task','归档',t.id,'button danger'):'')+
     (editable(ctx,t)?btn('task-status','改状态',t.id)+btn('edit-task','编辑任务',t.id,'button primary'):'');
   const parent=t.parentId&&byId.get(t.parentId);
@@ -421,5 +432,21 @@ export async function taskDetail(ctx) {
   const nested=t.level==='minitask'?'':panel(childName(t)+' · '+t.subTaskItems.length,
     children.length?taskTable(ctx,children):empty('暂无'+childName(t)),
     ctx.can('task:create')?btn('new-child','新建'+childName(t),t.id):'');
-  return title+intro+nested+discussions(ctx,t)+historyPanel(t);
+  ctx.actions['task-upload']=()=>dialog(ctx,'上传任务附件',
+    field('file','选择文件（最大 20 MB）','',{type:'file',required:true})+customForm(ctx,'document',{}),
+    async (_,form)=>{
+      const data=new FormData(form);
+      data.set('visibility','project');
+      data.set('projectId',t.projectId);
+      data.set('taskId',t.id);
+      data.set('category','任务附件');
+      data.set('customFields',JSON.stringify(customValues(ctx,'document',form)));
+      await ctx.api.upload('/documents',data);
+      return '附件已上传';
+    },'上传');
+  ctx.actions['task-download']=id=>ctx.api.download('/documents/'+id+'/download',t.attachments.find(d=>d.id===id).filename);
+  const files=ctx.can('document:view')?panel('附件 · '+t.attachments.length,
+    t.attachments.length?'<div class="padded row-actions">'+t.attachments.map(d=>btn('task-download',d.filename,d.id,'link')).join('')+'</div>':empty('暂无附件'),
+    ctx.can('task:edit')&&ctx.can('document:upload')?btn('task-upload','上传附件'):''):'';
+  return title+intro+nested+files+discussions(ctx,t,members)+historyPanel(t);
 }

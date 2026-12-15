@@ -101,6 +101,45 @@ test('隔离环境 · 新建到恢复',async t=>{
     assert.equal(data.trend.length,14);
     assert.equal(data.trend.at(-1).added,1);
   });
+  await t.test('讨论回复、关注、提及去重与消息本人隔离',async()=>{
+    const path='/tasks/'+task.id;
+    await stranger('PUT',path+'/watch',{watching:true},404);
+    await user('PUT',path+'/watch',{watching:true});
+    assert.equal((await user('GET',path)).watching,true);
+    await pm('POST',path+'/discussions',{content:'错误提醒',mentions:[outsider.id]},400);
+    const comment=await pm('POST',path+'/discussions',{content:'请复测',mentions:[member.id]});
+    const inbox=await user('GET','/notifications?category=task');
+    assert.equal(inbox.byCategory.task,1);
+    assert.equal(inbox.items[0].route,'#/task-detail/'+task.id);
+    const ids=inbox.items.map(i=>i.id);
+    assert.equal((await stranger('PUT','/notifications/read-selected',{ids})).updated,0);
+    assert.equal((await user('PUT','/notifications/read-selected',{ids})).updated,1);
+    await user('POST',path+'/discussions',{replyTo:comment.id,content:'已完成复测'});
+    const row=(await pm('GET',path)).discussions;
+    assert.equal(row.length,2);
+    assert.equal(row[1].replyTo,comment.id);
+    assert.equal((await pm('GET','/notifications?category=task')).byCategory.task,1);
+    await user('PUT',path+'/watch',{watching:false});
+    await pm('POST',path+'/discussions',{content:'关闭提醒后'});
+    assert.equal((await user('GET','/notifications?category=task&unread=1')).items.length,0);
+  });
+  await t.test('工作台按账号保存，动态筛选与翻页',async()=>{
+    const layout={columns:1,widgets:['personal'],shortcuts:['tasks']};
+    await user('PUT','/me/dashboard',layout);
+    await user('PUT','/me/dashboard',{...layout,shortcuts:['unknown']},400);
+    assert.deepEqual((await user('GET','/reports/dashboard')).layout,layout);
+    assert.equal((await pm('GET','/reports/dashboard')).layout,null);
+    const path='/projects/'+project.id+'/insights?kind=discussion';
+    await user('GET',path+'&from=2026-12-20&to=2026-12-10',undefined,400);
+    assert.equal((await pm('GET',path+'&actor='+member.id)).events.length,1);
+    assert.equal((await pm('GET',path+'&to=2000-01-01')).events.length,0);
+    await pool.query("INSERT INTO task_events(task_id,actor_id,action) SELECT $1,$2,'task.comment' FROM generate_series(1,31)",[task.id,member.id]);
+    const first=await pm('GET',path),last=await pm('GET',path+'&page=2');
+    assert.equal(first.events.length,30);
+    assert.ok(first.hasMore);
+    assert.equal(last.events.length,4);
+    assert.equal(last.hasMore,false);
+  });
   await t.test('改期与并发冲突，按周交集选取闰日',async()=>{
     const getPeriod=()=>user('GET','/team-schedule?from=2028-02-29&to=2028-02-29&groupBy=project');
     assert.equal((await getPeriod()).groups[0].tasks[0].id,task.id);

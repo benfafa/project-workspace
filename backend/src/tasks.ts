@@ -1,3 +1,4 @@
+import {alertTask,recipients} from './task-alerts.js';
 import type { FastifyInstance } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
 import { type Actor, asObject, audit, fail, idOf, minutesOf, ok, requireAction, tx } from './platform.js';
@@ -38,7 +39,7 @@ export async function listTasks(db: DB, actor: Actor, filters: Filters = {}): Pr
   const scope = option(filters.scope || 'all',['all','mine']);
   const column = filters.column ? option(filters.column,boardKeys) : null;
   const result = await db.query<TaskRow>(`
-    SELECT t.id,t.title,t.description,t.tag,t.status,t.priority,t.progress,t.version,
+    SELECT EXISTS(SELECT 1 FROM task_watches w WHERE w.task_id=t.id AND w.member_id=$1) AS watching,t.id,t.title,t.description,t.tag,t.status,t.priority,t.progress,t.version,
       COALESCE(parent.parent_id,t.parent_id,t.id) AS "taskId",
       CASE WHEN parent.parent_id IS NOT NULL THEN t.parent_id WHEN t.parent_id IS NOT NULL THEN t.id END AS "subTaskId",
       CASE WHEN parent.parent_id IS NOT NULL THEN 'minitask' WHEN t.parent_id IS NOT NULL THEN 'subtask' ELSE 'task' END AS level,
@@ -110,6 +111,7 @@ async function taskEvent(db:PoolClient,actor:Actor,id:string,action:string,detai
   await db.query(`INSERT INTO task_events(task_id,actor_id,action,detail)
     VALUES ($1,$2,$3,$4)`,[id,actor.memberId,action,detail]);
   await audit(db,actor,action,id,detail);
+  if(action==='task.update'||action==='task.status_changed')await alertTask(db,actor,id,action);
 }
 
 function statusOf(input: Body, previous?: TaskRow): Status {
@@ -199,7 +201,8 @@ async function taskDetail(db:DB,actor:Actor,id:string) {
   const task = await findTask(db,actor,id);
   const [siblings,comments,events] = await Promise.all([
     listTasks(db,actor,{projectId:task.projectId}),
-    db.query(`SELECT c.id,c.member_id AS "memberId",m.name AS "user",c.category,c.content,c.created_at AS time
+    db.query(`SELECT c.id,c.reply_to AS "replyTo",c.mentions,
+      ARRAY(SELECT name FROM members WHERE id=ANY(c.mentions)) AS "mentionNames",c.member_id AS "memberId",m.name AS "user",c.category,c.content,c.created_at AS time
       FROM tasks t JOIN projects p ON p.id=t.project_id JOIN task_comments c ON c.task_id=t.id
       JOIN members m ON m.id=c.member_id
       WHERE ${canSeeProject} AND ${canSeeTask} AND t.id=$4 AND c.deleted_at IS NULL
@@ -211,7 +214,10 @@ async function taskDetail(db:DB,actor:Actor,id:string) {
   ]);
   const children = siblings.filter(s => s.parentId===id);
   const subTaskItems = children.map(s=>({...s,miniTasks:siblings.filter(m=>m.parentId===s.id)}));
-  return {...task,discussions:comments.rows,events:events.rows,subTaskItems,
+  const attachments=actor.actions.includes('document:view')?(await db.query(
+    'SELECT id,filename FROM documents WHERE task_id=$1 AND archived_at IS NULL ORDER BY created_at DESC',[id])).rows:[];
+  const mentionable=actor.actions.includes('task:edit')?(await recipients(db,id,[],undefined,true)).map(r=>r.id):[];
+  return {...task,mentionable,attachments,discussions:comments.rows,events:events.rows,subTaskItems,
     miniTasks:task.level==='subtask'?children:[]};
 }
 
@@ -262,15 +268,28 @@ export async function registerTasks(app:FastifyInstance,pool:Pool) {
   })));
   app.post<{Params:Path}>(prefix+'/:id/archive',async req=>ok(await tx(pool,db=>
     archiveTask(db,req.actor,idOf(req.params.id),asObject(req.body)))));
+  app.put<{Params:Path}>(prefix+'/:id/watch',async req=>ok(await tx(pool,async db=>{
+    const {task}=await lockTask(db,req.actor,idOf(req.params.id));
+    const watching=asObject(req.body).watching;
+    if(typeof watching!=='boolean')fail(400,'关注状态无效');
+    await db.query(watching?'INSERT INTO task_watches(task_id,member_id) VALUES($1,$2) ON CONFLICT DO NOTHING':
+      'DELETE FROM task_watches WHERE task_id=$1 AND member_id=$2',[task.id,req.actor.memberId]);
+    return {watching};
+  })));
   app.post<{Params:Path}>(prefix+'/:id/discussions',async req=>ok(await tx(pool,async db=>{
     requireAction(req.actor,'task:edit');
     const {task} = await lockTask(db,req.actor,idOf(req.params.id));
     const input = asObject(req.body);
     const content = text(input.content,'讨论内容',10000);
     const category = text(input.category ?? 'discussion','分类',50);
-    const created = await db.query(`INSERT INTO task_comments(task_id,member_id,category,content)
-      VALUES ($1,$2,$3,$4) RETURNING id,member_id AS "memberId",category,content,created_at AS time`,
-      [task.id,req.actor.memberId,category,content]);
+    const mentions=idsOf(input.mentions??[]);
+    const replyTo=readId(input.replyTo);
+    const parent=replyTo?(await db.query('SELECT member_id FROM task_comments WHERE id=$1 AND task_id=$2 AND deleted_at IS NULL',[replyTo,task.id])).rows[0]:null;
+    if(replyTo&&!parent)fail(404,'原讨论不存在');
+    const created = await db.query(`INSERT INTO task_comments(task_id,member_id,category,content,reply_to,mentions)
+      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,member_id AS "memberId",category,content,created_at AS time`,
+      [task.id,req.actor.memberId,category,content,replyTo,mentions]);
+    await alertTask(db,req.actor,task.id,'task.comment',mentions,parent?.member_id);
     const comment = created.rows[0];
     await taskEvent(db,req.actor,task.id,'task.comment',{commentId:comment.id});
     return {...comment,user:req.actor.name};

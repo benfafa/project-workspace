@@ -8,7 +8,7 @@ const hours = n => String(Math.round(Number(n || 0) * 100) / 100);
 const entryStatusLabels = ctx => dictionary(ctx, 'approval-status', worklogStatuses);
 const approvalTypes = { timesheet: '工时审批', weekly_report: '周报审批', requirement: '需求审批', general: '通用申请' };
 const notifyCategories = {
-  '': '全部分类', approval: '审批', requirement: '需求', timesheet: '工时',
+  '': '全部分类', task:'任务协作', approval: '审批', requirement: '需求', timesheet: '工时',
   report: '周报', document: '文档', knowledge: '知识', announcement: '公告', evaluation: '评价', system: '系统'
 };
 
@@ -300,10 +300,22 @@ export async function approvals(ctx) {
 export async function notifications(ctx) {
   const unread = ctx.q.unread || '';
   const category = ctx.q.category || '';
-  const data = await ctx.api.get('/notifications?' + query({ unread, category }));
+  const page=Number(ctx.q.page||1);
+  const data = await ctx.api.get('/notifications?' + query({ unread, category,page,limit:30 }));
   const items = data.items || [];
 
   Object.assign(ctx.actions, {
+    'open-message':async id=>{
+      const item=items.find(n=>n.id===id);
+      if(!item.read)await ctx.api.put('/notifications/'+id+'/read',{});
+      if(item.route.startsWith('#/'))ctx.go(item.route.slice(2));
+    },
+    'mark-selected':async()=>{
+      const ids=[...ctx.root.querySelectorAll('[name=notice]:checked')].map(n=>n.value);
+      if(!ids.length)return notify('请先勾选未读消息');
+      await ctx.api.put('/notifications/read-selected',{ids});
+      await ctx.refresh();
+    },
     'mark-read': async id => {
       await ctx.api.put('/notifications/' + id + '/read', {});
       await ctx.refresh();
@@ -316,10 +328,11 @@ export async function notifications(ctx) {
   });
 
   return head(
-    '消息通知',
+    '消息中心',
     `当前有 ${data.unreadCount || 0} 条未读消息`,
-    data.unreadCount ? btn('mark-all-read', '全部标为已读', '', 'button primary') : ''
-  ) +
+    data.unreadCount ? btn('mark-selected','选中标为已读')+btn('mark-all-read', category?'本类全部已读':'全部标为已读', '', 'button primary') : ''
+  ) + '<nav class="project-shortcuts">'+link('notifications?unread=1','全部未读 · '+data.unreadCount,'button')+
+    Object.entries(data.byCategory).map(([key,n])=>link('notifications?unread=1&category='+key,notifyCategories[key]+' · '+n,'button')).join('')+'</nav>'+
     filters(
       filter('unread', '阅读状态', [['', '全部'], ['1', '仅未读']], unread) +
         filter('category', '分类', notifyCategories, category),
@@ -330,15 +343,16 @@ export async function notifications(ctx) {
       table(
         ['状态', '分类', '标题 / 内容', '发送人', '时间', '操作'],
         items.map(n => [
-          n.read ? badge('已读', 'default') : badge('未读', 'warning'),
+          n.read ? badge('已读', 'default') : `<input type="checkbox" name="notice" value="${esc(n.id)}" aria-label="选择消息 ${esc(n.title)}"> `+badge('未读', 'warning'),
           badge(notifyCategories[n.category] || n.category),
           `<strong>${esc(n.title)}</strong><div class="subtle">${esc(n.content || '')}</div>`,
           esc(n.senderName),
           esc(fmtDateTime(n.createdAt)),
-          `<div class="row-actions">${n.route ? `<a class="link" href="${esc(n.route)}">查看</a>` : ''}` +
+          `<div class="row-actions">${n.route ? btn('open-message','查看',n.id,'link') : ''}` +
             `${!n.read ? btn('mark-read', '标为已读', n.id, 'link') : ''}</div>`
         ]),
         empty('暂无站内通知')
       )
-    );
+    )+
+    `<nav class="row-actions">${page>1?link(ctx.url({page:page-1}),'上一页'):''}${data.hasMore?link(ctx.url({page:page+1}),'下一页'):''}</nav>`;
 }

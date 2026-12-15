@@ -12,4 +12,4 @@ async function stop(){
 process.once('SIGINT',stop);
 process.once('SIGTERM',stop);
 const session=await ready;
-if(!stopping)console.log('本机临时演示',session.url,'\n账号 demo\n临时密码',session.password,'\n按 Ctrl+C 停止并清理，演示数据不会保留。');
+if(!stopping)console.log('本机临时演示',session.url,'\n管理员 demo · 协作成员 partner\n临时密码',session.password,'\n按 Ctrl+C 停止并清理，演示数据不会保留。');

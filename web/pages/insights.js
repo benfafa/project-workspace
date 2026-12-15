@@ -1,22 +1,27 @@
-import {esc,link,panel,empty,fmtDateTime,tasks,dictionary,table} from '../core.js';
+import {date,filter,filters,esc,link,panel,empty,fmtDateTime,tasks,dictionary,table} from '../core.js';
 
 const names={
   'project.create':'创建项目','project.update':'更新项目','project.member.add':'添加成员','project.member.remove':'移除成员',
-  'task.create':'创建任务','task.update':'更新任务','task.status_changed':'变更状态','task.comment':'发表讨论','task.comment.remove':'删除讨论'
+  'task.file':'上传附件','task.create':'创建任务','task.update':'更新任务','task.status_changed':'变更状态','task.comment':'发表讨论','task.comment.remove':'删除讨论'
 };
 for(const [key,name] of [['milestones','里程碑'],['versions','版本']]){
   for(const [op,title] of [['create','创建'],['update','更新'],['remove','删除']])names['project.'+key+'.'+op]=title+name;
 }
-export function timeline(ctx,events){
+export function timeline(ctx,{events,hasMore},members){
+  const {kind,actor,from,to}=ctx.q,page=Number(ctx.q.page||1);
+  const controls=filters(filter('kind','动态类型',{'':'全部动态',project:'项目',task:'任务',discussion:'讨论',member:'成员',file:'附件'},kind)+
+    filter('actor','操作人',[['','所有成员'],...members.map(m=>[m.id,m.name])],actor)+date('from','开始日期',from)+date('to','结束日期',to),
+    'project-detail/'+ctx.id+'?tab=activity');
   const labels=dictionary(ctx,'task-status',tasks);
-  return panel('项目动态 · 最近 60 条',events.length?`<ol class="activity-log">${events.map(e=>{
+  return controls+panel('项目动态 · 第 '+page+' 页',events.length?`<ol class="activity-log">${events.map(e=>{
     const changes=[];
     if(e.oldStatus&&e.status!==e.oldStatus)changes.push((labels[e.oldStatus]||e.oldStatus)+' → '+(labels[e.status]||e.status));
     if(e.before!=null&&e.after!=null&&e.before!==e.after)changes.push(e.before+'% → '+e.after+'%');
     return `<li><time>${esc(fmtDateTime(e.time))}</time><div><strong>${esc(e.actor)}</strong> ${esc(names[e.action]||'更新记录')}
       ${e.taskId?link('task-detail/'+e.taskId,e.title):esc(e.title)}
       ${changes.length?'<p>'+esc(changes.join(' · '))+'</p>':''}</div></li>`;
-  }).join('')}</ol>`:empty('暂时没有可见动态'));
+  }).join('')}</ol>`:empty('暂时没有可见动态'))+
+    `<nav class="row-actions">${page>1?link(ctx.url({page:page-1}),'上一页'):''}${hasMore?link(ctx.url({page:page+1}),'下一页'):''}</nav>`;
 }
 
 export function trends(days){

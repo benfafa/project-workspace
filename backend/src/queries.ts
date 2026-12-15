@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
-import { type Actor, dateOf, fail, idOf, ok } from './platform.js';
+import { type Actor, asObject, dateOf, fail, idOf, ok } from './platform.js';
 import { listAffairs } from './affairs.js';
 import { listTenders, listMindmaps } from './tenders.js';
 import { listTasks } from './tasks.js';
@@ -86,12 +86,23 @@ async function schedule(pool:Pool,user:Actor,q:Query){
 
 export async function registerQueries(app:FastifyInstance,pool:Pool) {
   app.get('/api/v1/team-schedule',async req=>ok(await schedule(pool,req.actor,req.query as Query)));
+  app.put('/api/v1/me/dashboard',async req=>{
+    const {widgets,shortcuts,columns}=asObject(req.body);
+    const valid=(items:unknown,allowed:string[])=>Array.isArray(items)&&items.length<=allowed.length&&
+      items.every(v=>typeof v==='string'&&allowed.includes(v))&&new Set(items).size===items.length;
+    if(!valid(widgets,['summary','personal','tasks','projects','affairs'])||!valid(shortcuts,req.actor.menus)
+      ||![1,2].includes(Number(columns)))fail(400,'工作台配置无效');
+    const layout={widgets,shortcuts,columns:Number(columns)};
+    await pool.query('INSERT INTO dashboard_preferences(account_id,layout) VALUES($1,$2) ON CONFLICT(account_id) DO UPDATE SET layout=excluded.layout',[req.actor.id,layout]);
+    return ok(layout);
+  });
   app.get('/api/v1/reports/dashboard',async req=>{
     const [{projects,tasks,affairs}, unreadNotifications, pendingApprovals]=await Promise.all([
       visible(pool,req.actor,'dashboard'),
       countUnreadNotifications(pool,req.actor.memberId),
       countPendingApprovals(pool,req.actor.memberId)
     ]);
+    const layout=(await pool.query('SELECT layout FROM dashboard_preferences WHERE account_id=$1',[req.actor.id])).rows[0]?.layout??null;
     const counts=new Map<string,{total:number,done:number}>();
     for(const task of tasks){
       const row=counts.get(task.projectId)??{total:0,done:0};
@@ -103,7 +114,7 @@ export async function registerQueries(app:FastifyInstance,pool:Pool) {
       ?projects.filter(p=>counts.has(p.id)).map(p=>({id:p.id,name:p.name,...counts.get(p.id)!}))
         .sort((a,b)=>(b.total-b.done)-(a.total-a.done)).slice(0,5):[];
     return ok({
-      delivery,
+      layout,delivery,
       totalProjects:projects.length,totalTasks:tasks.length,
       completedTasks:tasks.filter(t=>t.status==='completed').length,
       runningProjects:projects.filter(p=>!['archived','paused','completed'].includes(p.status)).length,
