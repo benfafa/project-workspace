@@ -265,8 +265,8 @@ function settingsPage(ctx,config) {
 }
 
 const auditLabels={
-  'mcp.issue':'签发 MCP 令牌','mcp.revoke':'撤销 MCP 令牌','mcp.read':'MCP 读取请求',
-  'mcp.preview':'AI 任务预览','mcp.approve':'人工授权批量任务','mcp.confirm':'AI 提交批量任务',
+  'mcp.settings':'修改 MCP 审批策略','mcp.execute':'执行已授权操作','mcp.issue':'签发 MCP 令牌','mcp.revoke':'撤销 MCP 令牌','mcp.read':'MCP 读取请求',
+  'mcp.preview':'AI 操作预览','mcp.approve':'人工授权 AI 操作','mcp.confirm':'AI 提交批量任务',
   'admin.bootstrap':'创建首位管理员','auth.failed':'登录失败','auth.login':'登录','auth.logout':'退出',
   'auth.change-password':'修改密码','account.create':'开通账号','account.update':'修改账号',
   'account.reset-password':'重置密码','member.create':'创建成员','member.update':'修改成员',

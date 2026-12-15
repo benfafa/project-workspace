@@ -224,3 +224,22 @@ progress { height:6px; width:96px; max-width:100%; accent-color:var(--blue); ver
 .personal-stats a{margin-left:auto}
 .discussion blockquote{margin:10px 0;padding:10px;border-left:3px solid #12856f;background:#f2f6fb;overflow-wrap:anywhere}
 .discussion .row-actions{color:#215fa2;font-size:13px}
+
+/* MCP account controls */
+#editor:has(.mcp-panel) { max-width:min(96vw,760px); }
+.mcp-panel { overflow-wrap:anywhere; }
+.mcp-panel nav,.mcp-panel .mcp-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:16px; }
+.mcp-panel details,.mcp-panel article { border:1px solid #dce4ef; padding:14px; border-radius:10px; margin-bottom:12px; }
+.mcp-panel summary { cursor:pointer; font-weight:600; }
+.mcp-panel details[open] > summary { margin-bottom:12px; }
+.mcp-panel pre { white-space:pre-wrap; overflow-wrap:anywhere; background:#f4f7fb; padding:12px; border-radius:6px; font-size:12px; }
+.mcp-panel small { color:#596a82; }
+.mcp-panel [role=alert] { color:#ae3434; }
+.mcp-panel .mcp-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:10px; margin-bottom:12px; }
+.mcp-panel label { display:grid; gap:5px; color:#465970; min-width:0; }
+.mcp-panel :is(input:not([type=checkbox]),select,textarea) { min-width:0; width:100%; padding:8px; color:var(--ink); border:1px solid #d5deeb; border-radius:6px; background:white; }
+.mcp-panel textarea { font-family:monospace; margin-bottom:12px; }
+.mcp-panel fieldset { border:0; padding:0; margin:16px 0; }
+.mcp-panel legend { font-weight:600; margin-bottom:8px; }
+.mcp-panel label.mcp-check { display:flex; align-items:center; gap:6px; }
+.mcp-panel .mcp-check[hidden] { display:none; }

@@ -241,7 +241,7 @@ const prefix = '/api/v1/tasks';
 export async function registerTasks(app:FastifyInstance,pool:Pool) {
   app.get<{Querystring:Filters & {page?:string;pageSize?:string}}>(prefix,async req=>{
     const {projectId,scope,column,page,pageSize} = req.query;
-    const rows = await listTasks(pool,req.actor,{projectId,scope,column});
+    const rows = (await listTasks(pool,req.actor,{projectId,scope,column})).filter(t=>!req.actor.mcpProjects||req.actor.mcpProjects.includes(t.projectId));
     if (page===undefined && pageSize===undefined) return ok(rows);
     const current = Number(page ?? 1), size = Number(pageSize ?? 50);
     if (!Number.isSafeInteger(current) || current<1 || !Number.isInteger(size) || size<1 || size>500)
@@ -256,10 +256,7 @@ export async function registerTasks(app:FastifyInstance,pool:Pool) {
   });
   app.get<{Params:Path}>(prefix+'/:id',async req=>ok(await taskDetail(pool,req.actor,idOf(req.params.id))));
   app.post(prefix,async req=>ok(await tx(pool,db=>createTask(db,req.actor,asObject(req.body)))));
-  app.patch<{Params:Path}>(prefix+'/:id',async req=>ok(await tx(pool,async db=>{
-    const {project,task} = await lockTask(db,req.actor,idOf(req.params.id));
-    return saveTask(db,req.actor,project,asObject(req.body),task);
-  })));
+  app.patch<{Params:Path}>(prefix+'/:id',async req=>ok(await tx(pool,db=>updateTask(db,req.actor,idOf(req.params.id),asObject(req.body)))));
   app.put<{Params:Path}>(prefix+'/:id/status',async req=>ok(await tx(pool,async db=>{
     const {status,column,version} = asObject(req.body);
     if (status===undefined && column===undefined) fail(400,'缺少任务状态');
@@ -276,24 +273,7 @@ export async function registerTasks(app:FastifyInstance,pool:Pool) {
       'DELETE FROM task_watches WHERE task_id=$1 AND member_id=$2',[task.id,req.actor.memberId]);
     return {watching};
   })));
-  app.post<{Params:Path}>(prefix+'/:id/discussions',async req=>ok(await tx(pool,async db=>{
-    requireAction(req.actor,'task:edit');
-    const {task} = await lockTask(db,req.actor,idOf(req.params.id));
-    const input = asObject(req.body);
-    const content = text(input.content,'讨论内容',10000);
-    const category = text(input.category ?? 'discussion','分类',50);
-    const mentions=idsOf(input.mentions??[]);
-    const replyTo=readId(input.replyTo);
-    const parent=replyTo?(await db.query('SELECT member_id FROM task_comments WHERE id=$1 AND task_id=$2 AND deleted_at IS NULL',[replyTo,task.id])).rows[0]:null;
-    if(replyTo&&!parent)fail(404,'原讨论不存在');
-    const created = await db.query(`INSERT INTO task_comments(task_id,member_id,category,content,reply_to,mentions)
-      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,member_id AS "memberId",category,content,created_at AS time`,
-      [task.id,req.actor.memberId,category,content,replyTo,mentions]);
-    await alertTask(db,req.actor,task.id,'task.comment',mentions,parent?.member_id);
-    const comment = created.rows[0];
-    await taskEvent(db,req.actor,task.id,'task.comment',{commentId:comment.id});
-    return {...comment,user:req.actor.name};
-  })));
+  app.post<{Params:Path}>(prefix+'/:id/discussions',async req=>ok(await tx(pool,db=>commentTask(db,req.actor,idOf(req.params.id),asObject(req.body)))));
   app.delete<{Params:Path}>(prefix+'/:id/discussions/:commentId',async req=>ok(await tx(pool,async db=>{
     const {task,project} = await lockTask(db,req.actor,idOf(req.params.id));
     const commentId = idOf(req.params.commentId);
@@ -306,4 +286,27 @@ export async function registerTasks(app:FastifyInstance,pool:Pool) {
     await taskEvent(db,req.actor,task.id,'task.comment.remove',{commentId});
     return {id:commentId};
   })));
+}
+
+export async function updateTask(db:PoolClient,actor:Actor,id:string,input:Body){
+    const {project,task} = await lockTask(db,actor,id);
+    return saveTask(db,actor,project,input,task);
+}
+
+export async function commentTask(db:PoolClient,actor:Actor,id:string,input:Body){
+    requireAction(actor,'task:edit');
+    const {task} = await lockTask(db,actor,id);
+    const content = text(input.content,'讨论内容',10000);
+    const category = text(input.category ?? 'discussion','分类',50);
+    const mentions=idsOf(input.mentions??[]);
+    const replyTo=readId(input.replyTo);
+    const parent=replyTo?(await db.query('SELECT member_id FROM task_comments WHERE id=$1 AND task_id=$2 AND deleted_at IS NULL',[replyTo,task.id])).rows[0]:null;
+    if(replyTo&&!parent)fail(404,'原讨论不存在');
+    const created = await db.query(`INSERT INTO task_comments(task_id,member_id,category,content,reply_to,mentions)
+      VALUES ($1,$2,$3,$4,$5,$6) RETURNING id,member_id AS "memberId",category,content,created_at AS time`,
+      [task.id,actor.memberId,category,content,replyTo,mentions]);
+    await alertTask(db,actor,task.id,'task.comment',mentions,parent?.member_id);
+    const comment = created.rows[0];
+    await taskEvent(db,actor,task.id,'task.comment',{commentId:comment.id});
+    return {...comment,user:actor.name};
 }

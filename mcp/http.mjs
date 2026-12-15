@@ -18,7 +18,7 @@ export function gateway(address,allowWrite=false){
     try{
       const {data}=await request(session,'/mcp/access');
       const transport=new StreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true});
-      const server=workspaceServer(session,allowWrite&&data.scope==='write');
+      const server=workspaceServer(session,allowWrite&&data.scope==='write',data);
       res.once('close',()=>void server.close().catch(()=>{}));
       await server.connect(transport);
       await transport.handleRequest(req,res);

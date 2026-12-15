@@ -115,11 +115,11 @@ export async function registerDocuments(app: FastifyInstance, pool: Pool, upload
 
   app.get(prefix, async req => {
     const q = req.query as Record<string, string | undefined>;
-    return ok(await listDocuments(pool, req.actor, {
+    return ok((await listDocuments(pool, req.actor, {
       projectId: q.projectId,
       visibility: q.visibility,
       category: q.category
-    }));
+    })).filter(d=>!req.actor.mcpProjects||req.actor.mcpProjects.includes(d.projectId||"")));
   });
 
   app.post(prefix, async req => {

@@ -57,7 +57,7 @@ async function assertAssignable(db:PoolClient,actor:Actor,assignee:string) {
   fail(403,'只能改派给授权范围内的成员');
 }
 
-async function saveAffair(db:PoolClient,actor:Actor,input:Body,id?:string) {
+export async function saveAffair(db:PoolClient,actor:Actor,input:Body,id?:string) {
   requireAction(actor,'affair:create');
   requireAction(actor,'affair:view');
   const prev=id ? await lockAffair(db,actor,id) : null;

@@ -1,0 +1,26 @@
+# Share app's loopback so the MCP client never sends tokens over plain HTTP to another host.
+services:
+  app:
+    ports:
+      - "127.0.0.1:${MCP_PORT:-4274}:4274"
+  mcp:
+    build:
+      context: ../..
+      dockerfile: deploy/standalone/mcp.Dockerfile
+    network_mode: service:app
+    depends_on:
+      app:
+        condition: service_healthy
+        restart: true
+    environment:
+      WORKSPACE_URL: http://127.0.0.1:4273
+      MCP_WRITE: ${MCP_WRITE:-0}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4274/mcp',{method:'POST'}).then(r=>process.exit(r.status===401?0:1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    restart: unless-stopped

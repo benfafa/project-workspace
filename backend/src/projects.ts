@@ -139,7 +139,7 @@ const prefix = '/api/v1/projects';
 
 export async function registerProjects(app: FastifyInstance, pool: Pool) {
   registerInsights(app,pool);
-  app.get(prefix,async req => ok(await listProjects(pool,req.actor)));
+  app.get(prefix,async req => ok((await listProjects(pool,req.actor)).filter(p=>!req.actor.mcpProjects||req.actor.mcpProjects.includes(p.id))));
   app.get<{Params: Path}>(prefix+'/:id', async req => ok(await detail(pool,req.actor,idOf(req.params.id))));
   app.post(prefix, async req => ok(await tx(pool,db=>saveProject(db,req.actor,asObject(req.body)))));
   app.patch<{Params:Path}>(prefix+'/:id',async req => ok(await tx(pool,async db=>{

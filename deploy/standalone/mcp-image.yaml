@@ -1,0 +1,3 @@
+services:
+  mcp:
+    image: ${MCP_IMAGE:?请指定与应用相同版本的 MCP 镜像}

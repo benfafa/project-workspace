@@ -10,7 +10,7 @@ A self-hosted, single-workspace project management app with a Chinese interface.
 
 ## Development branch
 
-The v0.3.0 development build adds task watches, mentions, replies, attachments, a filtered inbox with bulk read actions, activity history filters, and per-account dashboard preferences. Demo users demo and partner share the generated temporary password. The published v0.2.0 images do not include migration 015 or these features.
+The v0.3.0 development build adds task watches, mentions, replies, attachments, a filtered inbox with bulk read actions, activity history filters, and per-account dashboard preferences. Demo users demo and partner share the generated temporary password. The published v0.2.0 images do not include migrations 015–017 or these features. The MCP panel supports scoped tokens, per-account write approvals, editable batches, audit filters and client setup. See [optional MCP container](docs/MCP-DOCKER.md).
 
 ## Project tracking and images
 

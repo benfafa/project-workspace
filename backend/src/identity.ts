@@ -1,4 +1,4 @@
-import { permitted,registerMcp } from './mcp.js';
+import { authorizeMcp,registerMcp } from './mcp.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
@@ -75,7 +75,8 @@ export async function createAdmin(pool: Pool, username: string, password: string
 const sessionSQL = `
   SELECT a.id,a.username,a.must_change_password AS "mustChangePassword",m.id AS "memberId",m.name,m.email,
          m.department_id AS "departmentId",d.name AS "departmentName",r.code AS "roleCode",r.name AS "roleName",
-         CASE WHEN s.mcp_scope IS NOT NULL THEN s.id END AS "mcpId",s.mcp_scope AS "mcpScope",r.data_scope AS scope,s.csrf_token AS "csrfToken",
+         CASE WHEN s.mcp_scope IS NOT NULL THEN s.id END AS "mcpId",s.mcp_scope AS "mcpScope",
+         s.mcp_projects AS "mcpProjects",s.mcp_tools AS "mcpTools",a.mcp_approval AS "mcpApproval",r.data_scope AS scope,s.csrf_token AS "csrfToken",
          ARRAY(SELECT p.permission_key FROM role_permissions p WHERE p.role_code=r.code ORDER BY 1) AS actions,
          ARRAY(SELECT n.key FROM role_menus rm JOIN menus n ON n.key=rm.menu_key
                WHERE rm.role_code=r.code AND n.enabled ORDER BY n.sort_order,n.key) AS menus
@@ -104,9 +105,7 @@ export async function authenticate(pool: Pool, request: FastifyRequest): Promise
   if (!actor) fail(401,'登录已失效，请重新登录');
   if(Boolean(actor.mcpScope)!==Boolean(bearer))fail(401,'凭据类型不匹配');
   if(actor.mcpScope){
-    const route=(request.routeOptions.url||'').slice(prefix.length);
-    if(actor.mustChangePassword||!permitted(actor.mcpScope,request.method,route))fail(403,'MCP 令牌无此权限');
-    if(request.method==='GET'&&route!=='/mcp/access')await audit(pool,actor,'mcp.read',route);
+    await authorizeMcp(pool,actor,request);
     return actor;
   }
   delete actor.mcpId;
@@ -120,7 +119,7 @@ export async function authenticate(pool: Pool, request: FastifyRequest): Promise
 }
 
 async function profile(db: Pool | PoolClient, actor: Actor) {
-  const {actions,menus,csrfToken,scope,mcpId,mcpScope,...user} = actor;
+  const {actions,menus,csrfToken,scope,mcpId,mcpScope,mcpProjects,mcpTools,mcpApproval,...user} = actor;
   if (user.mustChangePassword) return {user,actions:[],menus:[],csrfToken,scope};
   return {user,actions,menus,csrfToken,scope,...await publicConfig(db)};
 }

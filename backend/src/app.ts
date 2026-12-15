@@ -7,6 +7,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { extname, join } from 'node:path';
 import type { Pool } from 'pg';
+import { stageWrite } from './mcp-policy.js';
 import { authenticate, registerIdentity } from './identity.js';
 import { registerProjects } from './projects.js';
 import { registerAffairs } from './affairs.js';
@@ -59,11 +60,14 @@ export async function createApp(pool:Pool, logger=false, options?:{uploadDir?:st
       if (req.headers['sec-fetch-site']==='cross-site'||(req.headers.origin && req.headers.origin!==allowed)) fail(403,'请求来源不匹配');
     }
   });
-  app.addHook('preHandler',async req=>{
+  app.addHook('preHandler',async (req,reply)=>{
     const route=req.routeOptions.url;
     const publicAuth=(req.method==='POST' && route==='/api/v1/auth/login') ||
       (req.method==='GET' && ['/api/v1/auth/wecom/status','/api/v1/auth/wecom/start','/api/v1/auth/wecom/callback'].includes(route||''));
     if (route?.startsWith('/api/v1/') && !publicAuth) req.actor=await authenticate(pool,req);
+    if(req.actor?.mcpOperation && req.actor.mcpApproval==='all'){
+      return reply.send(await stageWrite(pool,req));
+    }
   });
   app.setErrorHandler((error,req,reply)=>{
     const err=error as Error & {code?:string,statusCode?:number};

@@ -45,6 +45,12 @@ jobs:
             --label "org.opencontainers.image.version=$VERSION" \
             --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" --push -f deploy/standalone/Dockerfile .
           docker buildx imagetools inspect "$IMAGE:$VERSION"
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --tag "${IMAGE}-mcp:$VERSION" --tag "${IMAGE}-mcp:latest" --push -f deploy/standalone/mcp.Dockerfile .
+          docker buildx imagetools inspect "${IMAGE}-mcp:$VERSION"
       - name: Export exact published images
         env:
           VERSION: ${{ inputs.version }}
@@ -53,6 +59,8 @@ jobs:
           for arch in amd64 arm64; do
             docker pull --platform "linux/$arch" "$IMAGE:$VERSION"
             docker save --platform "linux/$arch" "$IMAGE:$VERSION" | gzip -1 > "images/project-workspace-$VERSION-linux-$arch.tar.gz"
+            docker pull --platform "linux/$arch" "${IMAGE}-mcp:$VERSION"
+            docker save --platform "linux/$arch" "${IMAGE}-mcp:$VERSION" | gzip -1 > "images/project-workspace-mcp-$VERSION-linux-$arch.tar.gz"
           done
           cd images
           sha256sum *.tar.gz > SHA256SUMS

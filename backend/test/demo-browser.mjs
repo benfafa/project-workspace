@@ -35,10 +35,24 @@ try{
   await page.click('[data-action=mcp]');
   await page.click('#editor summary');
   await page.getByText('浏览器预览',{exact:true}).waitFor();
+  await page.click('[data-edit]');
+  await page.fill('#editor article input[name=title]','浏览器预览人工修订');
+  assert.ok(await page.inputValue('#editor article select[name=assigneeId]'));
   page.once('dialog',d=>d.accept());
   await page.click('[data-approve]');
   await page.getByText('已授权。请让 AI 在到期前确认提交。').waitFor();
   page.once('dialog',d=>d.accept());
+  await page.click('#editor nav button:nth-child(2)');
+  await page.locator('[data-history] article').first().waitFor();
+  await page.click('#editor nav button:nth-child(3)');
+  await page.fill('[data-setup] [name=folder]','/tmp/workspace');
+  assert.match(await page.inputValue('[data-setup] textarea'),/project_workspace/);
+  for(const name of ['Claude Desktop','Cursor']){
+    await page.selectOption('[data-setup] [name=client]',name);
+    const config=JSON.parse(await page.inputValue('[data-setup] textarea'));
+    assert.deepEqual(config.mcpServers.project_workspace.args,['/tmp/workspace/mcp/server.mjs']);
+  }
+  await page.click('#editor nav button:first-child');
   await page.click('[data-revoke]');
   await page.getByText('已撤销',{exact:true}).waitFor();
   assert.ok(previewId);

@@ -169,47 +169,7 @@ export async function registerWorklogs(app: FastifyInstance, pool: Pool) {
   app.get('/api/v1/timesheet/mine', async req => ok(await queryTimesheet(pool, req.actor, req.query as Record<string, string | undefined>, true)));
   app.get('/api/v1/timesheet', async req => ok(await queryTimesheet(pool, req.actor, req.query as Record<string, string | undefined>, false)));
 
-  app.post('/api/v1/timesheet', async req => {
-    requireAction(req.actor, 'timesheet:edit');
-    const input = asObject(req.body);
-    const taskId = readId(input.taskId);
-    const affairId = readId(input.affairId);
-    if ((taskId && affairId) || (!taskId && !affairId)) fail(400, '请选择关联的任务或事务（二选一）');
-    const minutes = minutesOf(input.hours, 24);
-    if (minutes < 1) fail(400, '工时至少为 1 分钟');
-    const workDate = input.workDate || input.date ? dateOf(input.workDate ?? input.date) : null;
-    const description = text(input.description ?? '', '工时说明', 1000, false);
-
-    return ok(await tx(pool, async db => {
-      if (taskId) {
-        const found = await db.query(
-          `SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id
-           WHERE t.id=$4 AND ${canSeeProject} AND ${canSeeTask}`,
-          [...accessArgs(req.actor), taskId]
-        );
-        if (!found.rowCount) fail(404, '关联任务不存在或无权访问');
-      } else if (affairId) {
-        const found = await db.query(
-          `SELECT a.status, a.assignee_id FROM affairs a
-           WHERE a.id=$1 AND (a.assignee_id=$2 OR EXISTS (
-             SELECT 1 FROM affair_participants ap WHERE ap.affair_id=a.id AND ap.member_id=$2
-           ))`,
-          [affairId, req.actor.memberId]
-        );
-        if (!found.rowCount) fail(404, '关联事务不存在或无权登记工时');
-        if (found.rows[0].status === 'done') fail(409, '已完成的事务不能登记工时');
-      }
-      const { rows: [row] } = await db.query(
-        `INSERT INTO time_entries(task_id, affair_id, member_id, work_date, minutes, description, status)
-         VALUES ($1,$2,$3,COALESCE($4::date,current_date),$5,$6,'draft')
-         RETURNING id, task_id AS "taskId", affair_id AS "affairId", work_date AS "workDate",
-                   minutes, minutes/60.0::float8 AS hours, description, status, version`,
-        [taskId, affairId, req.actor.memberId, workDate, minutes, description]
-      );
-      await audit(db, req.actor, 'timesheet.create', row.id, { taskId, affairId, minutes });
-      return { ...row, hours: Number(row.hours) };
-    }));
-  });
+  app.post('/api/v1/timesheet', async req => ok(await tx(pool,db=>draftHours(db,req.actor,asObject(req.body)))));
 
   const updateTimesheet = async (req: { actor: Actor; params: unknown; body: unknown }) => {
     requireAction(req.actor, 'timesheet:edit');
@@ -559,4 +519,44 @@ export async function registerWorklogs(app: FastifyInstance, pool: Pool) {
       return { ...report, approvalId };
     }));
   });
+}
+
+export async function draftHours(db:PoolClient,actor:Actor,input:Body){
+    requireAction(actor, 'timesheet:edit');
+    const taskId = readId(input.taskId);
+    const affairId = readId(input.affairId);
+    if ((taskId && affairId) || (!taskId && !affairId)) fail(400, '请选择关联的任务或事务（二选一）');
+    const minutes = minutesOf(input.hours, 24);
+    if (minutes < 1) fail(400, '工时至少为 1 分钟');
+    const workDate = input.workDate || input.date ? dateOf(input.workDate ?? input.date) : null;
+    const description = text(input.description ?? '', '工时说明', 1000, false);
+
+
+      if (taskId) {
+        const found = await db.query(
+          `SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id
+           WHERE t.id=$4 AND ${canSeeProject} AND ${canSeeTask}`,
+          [...accessArgs(actor), taskId]
+        );
+        if (!found.rowCount) fail(404, '关联任务不存在或无权访问');
+      } else if (affairId) {
+        const found = await db.query(
+          `SELECT a.status, a.assignee_id FROM affairs a
+           WHERE a.id=$1 AND (a.assignee_id=$2 OR EXISTS (
+             SELECT 1 FROM affair_participants ap WHERE ap.affair_id=a.id AND ap.member_id=$2
+           ))`,
+          [affairId, actor.memberId]
+        );
+        if (!found.rowCount) fail(404, '关联事务不存在或无权登记工时');
+        if (found.rows[0].status === 'done') fail(409, '已完成的事务不能登记工时');
+      }
+      const { rows: [row] } = await db.query(
+        `INSERT INTO time_entries(task_id, affair_id, member_id, work_date, minutes, description, status)
+         VALUES ($1,$2,$3,COALESCE($4::date,current_date),$5,$6,'draft')
+         RETURNING id, task_id AS "taskId", affair_id AS "affairId", work_date AS "workDate",
+                   minutes, minutes/60.0::float8 AS hours, description, status, version`,
+        [taskId, affairId, actor.memberId, workDate, minutes, description]
+      );
+      await audit(db, actor, 'timesheet.create', row.id, { taskId, affairId, minutes });
+      return { ...row, hours: Number(row.hours) };
 }

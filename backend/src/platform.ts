@@ -12,6 +12,11 @@ export interface Actor {
   scope: 'all' | 'department' | 'project' | 'self';
   csrfToken: string;
   mcpId?: string;
+  mcpProjects?: string[] | null;
+  mcpTools?: string[] | null;
+  mcpApproval?: 'batch'|'all';
+  mcpProject?: string;
+  mcpOperation?: string;
   mcpScope?: 'read'|'write';
   mustChangePassword?: boolean;
 }
@@ -55,7 +60,7 @@ export async function tx<T>(pool: Pool, work: (db: PoolClient) => Promise<T>): P
 export async function audit(db: Pool | PoolClient, actor: Actor | null, action: string, target: string, detail: unknown = {}) {
   await db.query(
     'INSERT INTO audit_events(account_id, action, target, detail) VALUES ($1,$2,$3,$4::jsonb)',
-    [actor?.id ?? null, action, target, JSON.stringify(actor?.mcpId ? {...(detail as object),source:"mcp",tokenId:actor.mcpId}:detail)]
+    [actor?.id ?? null, action, target, JSON.stringify(actor?.mcpId ? {...(detail as object),source:"mcp",tokenId:actor.mcpId,...(actor.mcpProject?{projectId:actor.mcpProject}:{})}:detail)]
   );
 }
 

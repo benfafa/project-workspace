@@ -14,6 +14,16 @@ async function password(){
   try{process.stderr.write('工作台密码（不回显） ');return await rl.question('');}
   finally{rl.close();process.stderr.write('\n');}
 }
+function restrictions(){
+  const out={};
+  for(const [key,name] of [['projects','WORKSPACE_MCP_PROJECTS'],['tools','WORKSPACE_MCP_TOOLS']]){
+    if(process.env[name]===undefined)continue;
+    const values=process.env[name].split(',').map(value=>value.trim());
+    if(values.includes(''))throw Error(name+' 必须为非空的逗号分隔列表');
+    out[key]=[...new Set(values)];
+  }
+  return out;
+}
 async function main(){
   const [command,address,username]=process.argv.slice(2);
   if(command==='list'||command==='revoke'){
@@ -37,8 +47,19 @@ async function main(){
   if(command==='issue'){
     const login=session;
     try{
-      const {data:issued}=await request(login,'/mcp/tokens','POST',{scope:process.argv[5]||'read',days:Number(process.argv[6]||30)});
+      const limits=restrictions();
+      const {data:issued}=await request(login,'/mcp/tokens','POST',{scope:process.argv[5]||'read',days:Number(process.argv[6]||30),...limits});
       session={url,...issued};
+      if(limits.projects||limits.tools){
+        try{
+          const {data:effective}=await request(session,'/mcp/access');
+          if(limits.projects&&(!Array.isArray(effective.projects)||!effective.projects.every(id=>limits.projects.includes(id))))throw Error('项目授权范围不符');
+          if(limits.tools&&(!Array.isArray(effective.tools)||!effective.tools.every(name=>limits.tools.includes(name)||name==='confirm_write')))throw Error('工具授权范围不符');
+        }catch(error){
+          await request(session,'/mcp/revoke-self','POST',{}).catch(()=>{});
+          throw error;
+        }
+      }
     }finally{await request(login,'/auth/logout','POST',{}).catch(()=>{});}
   }
   try{

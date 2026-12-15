@@ -1,0 +1,7 @@
+**
+!mcp/
+!mcp/package*.json
+!mcp/serve.mjs
+!mcp/http.mjs
+!mcp/session.mjs
+!mcp/tools.mjs
