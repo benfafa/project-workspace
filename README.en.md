@@ -1,6 +1,6 @@
 # Project Workspace
 
-[Connect an AI assistant via MCP](docs/MCP.md) · Optional in v0.3 development builds. Read-only by default. Setup guide in Chinese.
+[Connect an AI assistant via MCP](docs/MCP.md) · Optional in v0.3.0. Read-only by default. Setup guide in Chinese.
 
 [中文](README.md) · [Contributing](CONTRIBUTING.md) · [Report a vulnerability privately](https://github.com/benfafa/project-workspace/security/advisories/new)
 
@@ -8,15 +8,15 @@ A self-hosted, single-workspace project management app with a Chinese interface.
 
 ![Task board with synthetic test data](docs/images/tasks.png)
 
-## Development branch
+## v0.3.0 · Team collaboration and AI assistants
 
-The v0.3.0 development build adds task watches, mentions, replies, attachments, a filtered inbox with bulk read actions, activity history filters, and per-account dashboard preferences. Demo users demo and partner share the generated temporary password. The published v0.2.0 images do not include migrations 015–017 or these features. The MCP panel supports scoped tokens, per-account write approvals, editable batches, audit filters and client setup. See [optional MCP container](docs/MCP-DOCKER.md).
+This release adds task watches, mentions, replies, attachments, a filtered inbox with bulk read actions, activity history filters, and per-account dashboard preferences. Demo users demo and partner share the generated temporary password. The published v0.2.0 images do not include migrations 015–017 or these features. The MCP panel supports scoped tokens, per-account write approvals, editable batches, audit filters and client setup. See [optional MCP container](docs/MCP-DOCKER.md).
 
 ## Project tracking and images
 
 Star projects and revisit recently opened projects from the dashboard. Project details include a timeline of 30 visible events per page and 14-day charts for new tasks, completions and logged hours. Hours include drafts and exclude rejected entries.
 
-Download the Linux amd64 or arm64 Docker archive and SHA256SUMS from [v0.2.0](https://github.com/benfafa/project-workspace/releases/tag/v0.2.0). Verify the archive and import it using docker load. See the [image deployment guide](docs/IMAGES.md).
+Download the Linux amd64 or arm64 Docker archive and SHA256SUMS from [v0.3.0](https://github.com/benfafa/project-workspace/releases/tag/v0.3.0). Verify the archive and import it using docker load. See the [image deployment guide](docs/IMAGES.md).
 
 ## Shortcuts
 

@@ -2,11 +2,11 @@
 
 # Project Workspace · 独立项目工作台
 
-[连接 AI 助手](docs/MCP.md) · v0.3 开发版支持通过 MCP 查询项目、录入任务和登记工时草稿。
+[连接 AI 助手](docs/MCP.md) · v0.3.0 支持通过 MCP 查询项目、录入任务和登记工时草稿。
 
 [![CI](https://github.com/benfafa/project-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/benfafa/project-workspace/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-176b55)](LICENSE)
-[English](README.en.md) · [下载 v0.2.0](https://github.com/benfafa/project-workspace/releases/tag/v0.2.0) · [Docker 镜像部署](docs/IMAGES.md) · [参与开发](CONTRIBUTING.md) · [安全反馈](SECURITY.md)
+[English](README.en.md) · [下载 v0.3.0](https://github.com/benfafa/project-workspace/releases/tag/v0.3.0) · [Docker 镜像部署](docs/IMAGES.md) · [参与开发](CONTRIBUTING.md) · [安全反馈](SECURITY.md)
 
 为团队自托管的项目管理系统。项目经理可以拆分里程碑、安排成员和跟踪交付，成员可以在看板上更新任务、提交工时、复测缺陷。管理员可单独授权成本查看权限。
 
@@ -30,11 +30,13 @@
 
 截图来自浏览器测试的临时数据。首次启动为空工作区，没有默认账号。外部集成默认关闭。[协作模块](docs/M3-ACCEPTANCE.md) · [专项管理](docs/M4-M5-ACCEPTANCE.md) · [集成设置](docs/CONNECTORS.md)
 
-## v0.3.0 开发版 · 团队协作
+## v0.3.0 · 团队协作与 AI 助手
 
-当前 main 分支包含以下功能，已发布的 v0.2.0 镜像仍保留原有功能。升级源码前请备份数据库和附件，执行迁移 015 至 017。
+从 v0.2.0 升级前请备份数据库和附件。新版应用镜像启动时执行迁移 015 至 017。源码部署请先构建并执行迁移。
 
 - **AI 助手**　从左下角 MCP 进入。可限定令牌项目与工具，为全部写入启用人工授权，编辑批量任务，并按令牌、项目或操作筛选记录。[客户端接入](docs/MCP.md) · [可选 Docker 部署](docs/MCP-DOCKER.md)
+
+![在 MCP 助手中修订任务再授权](docs/images/mcp-approval.png)
 
 - **任务协作**　在任务详情或抽屉中关注任务，使用任务范围「我关注的」筛选。在讨论表单勾选 @ 提醒对象，可引用回复。上传附件需要任务编辑与文档上传权限，文件最大 20 MB，下载按任务和文档权限校验。
 - **消息中心**　从消息通知进入，按分类查看未读、勾选批量已读、标记当前分类全部已读。点「查看」自动标为已读并跳转。同一事件触发多个提醒时每个账号只收一条。

@@ -243,3 +243,19 @@ progress { height:6px; width:96px; max-width:100%; accent-color:var(--blue); ver
 .mcp-panel legend { font-weight:600; margin-bottom:8px; }
 .mcp-panel label.mcp-check { display:flex; align-items:center; gap:6px; }
 .mcp-panel .mcp-check[hidden] { display:none; }
+.mcp-panel { overflow-wrap:anywhere; }
+.mcp-panel .mcp-row select { width:auto; max-width:100%; }
+.mcp-panel .mcp-row small { flex-basis:100%; }
+.mcp-panel .mcp-row strong { margin-right:auto; }
+.mcp-panel nav { border-bottom:1px solid #dae3ef; padding-bottom:12px; }
+.mcp-panel h3 { margin-top:18px; }
+.mcp-panel :is(section,article,details,fieldset) { min-width:0; }
+@media (max-width:520px) {
+  #editor .mcp-panel { padding:14px; }
+  .mcp-panel nav { display:grid; grid-template-columns:1.25fr 1fr 1fr; gap:4px; }
+  .mcp-panel nav button { padding:6px 2px; font-size:12px; min-height:40px; }
+  .mcp-panel .mcp-row select { width:100%; }
+  .mcp-panel :is(input:not([type=checkbox]),select,textarea) { font-size:16px; }
+  .mcp-panel :is(article,details) { padding:10px; }
+  .mcp-panel .mcp-check { min-height:38px; }
+}

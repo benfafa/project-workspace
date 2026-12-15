@@ -1,10 +1,12 @@
 # 通过 MCP 连接 AI 助手
 
-v0.3 开发版提供独立的 Node.js 22+ 进程。支持 stdio 的客户端按需启动它，通过已有 API 访问工作台。无需开放新端口、提供数据库凭据或更改 Docker 镜像。远程工作台请使用 HTTPS，本机可用 HTTP 回环地址。
+v0.3.0 提供独立的 Node.js 22+ 进程。支持 stdio 的客户端按需启动它，通过已有 API 访问工作台。无需开放新端口、提供数据库凭据或更改 Docker 镜像。远程工作台请使用 HTTPS，本机可用 HTTP 回环地址。
 
 ## 选择接入方式
 
 工作台左下角 **MCP → 接入向导** 可生成 Codex、Claude Desktop、Cursor 的本机配置。指定本机 Node 和仓库路径，再将生成的配置合并到客户端。远程部署使用 [Docker Compose 说明](MCP-DOCKER.md) 或下方 HTTP 配置。
+
+![本机客户端接入向导](images/mcp-setup.png)
 
 ## 本机令牌
 
@@ -31,6 +33,8 @@ node -p "require('node:path').resolve('mcp/server.mjs')"
 WORKSPACE_MCP_PROJECTS=项目UUID WORKSPACE_MCP_TOOLS=list_projects,list_tasks,get_task \
   node mcp/auth.mjs issue http://127.0.0.1:4273 username read 7
 ```
+
+![只读令牌的项目和工具选择](images/mcp-token.png)
 
 ## 配置客户端
 
@@ -90,6 +94,14 @@ default_tools_approval_mode = "writes"
 
 默认策略「仅批量任务需授权」下，网页授权针对批量接口。单条写入仍可直接执行，可写令牌也能连续调用单条接口。需要严格禁止写入时请使用只读令牌。重复创建新预览不会自动去重。
 
+### 从会议纪要到任务
+
+可以向助手发送“查找星港项目，把会议纪要里的交付文档整理和验收记录复查拆成两条任务，各预计两小时。先查重，再调用 preview_tasks，把负责人和截止时间列给我。”
+
+在网页展开预览，按需编辑负责人、工时和日期，点击授权。再告诉助手“使用刚才的预览 ID 调用 confirm_tasks，不要生成新批次。提交后列出两条任务的名称和 ID。” 如果网页提示过期，先确认没有已创建的记录再重新预览。
+
+![任务预览与修改](images/mcp-approval.png)
+
 ## 项目知识库
 
 让助手按项目用关键词检索，每页扫描 10 份可见文档，hasMore 标识是否还有下一页。检索覆盖标题、说明、文件名和不超过 512 KiB 的 UTF-8 文本正文（txt、md、markdown、csv、json、log）。读取正文每段最多 6000 个字符，按 next 继续。其他格式仅搜索元数据。结果带文档 ID，可在回答中注明来源。没有向量索引或 PDF、Office 正文提取。
@@ -118,6 +130,8 @@ location = /mcp {
 ## 审计、撤销与测试
 
 在 MCP → 操作记录中按令牌 ID、项目、操作名筛选本人记录，每页 30 条。项目筛选仅匹配已关联项目的事件。在操作审计中查看签发、读取请求、预览、人工授权、确认和撤销。MCP 业务写入沿用原操作名，详情包含 source=mcp 和令牌 ID。读取审计记录路由模板，不保存查询正文，不代表请求成功。审计标识反映凭据来源，无法鉴别实际操作者是模型还是人。
+
+![按项目和操作过滤记录](images/mcp-history.png)
 
 在 MCP 面板可以单独撤销令牌。本机也可运行 `node mcp/auth.mjs logout` 撤销并删除文件。文件遗失时用网页撤销，或在独立 WORKSPACE_MCP_SESSION 路径使用 `login 服务地址 用户名`、`list`、`revoke 令牌ID`、`logout` 四个 auth.mjs 子命令管理。仅删除文件无法撤销有效令牌。
 

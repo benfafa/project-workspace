@@ -27,6 +27,7 @@ docker compose -f compose.yaml up -d --wait
 仅适用于已同时发布两个镜像的版本。v0.2.0 不含 MCP。先将 VERSION 设置为已发布的同一版本标签，在 deploy/standalone 下执行以下命令。
 
 ```sh
+export VERSION=v0.3.0
 export WORKSPACE_IMAGE="ghcr.io/benfafa/project-workspace:${VERSION:?请指定版本标签}"
 export MCP_IMAGE="ghcr.io/benfafa/project-workspace-mcp:$VERSION"
 docker compose -f compose.yaml -f image.yaml -f mcp.yaml -f mcp-image.yaml up -d --no-build --wait

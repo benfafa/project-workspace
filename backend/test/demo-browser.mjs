@@ -17,7 +17,15 @@ try{
   await page.click('#login-submit');
   await page.locator('.delivery').first().waitFor();
   await page.click('[data-action=mcp]');
+  const checkPanel=async name=>{
+    const modal=page.locator('#editor');
+    if(process.env.MCP_SCREENSHOTS==='1')await modal.screenshot({path:'docs/images/'+name+'.png',animations:'disabled'});
+    await page.setViewportSize({width:360,height:780});
+    assert.ok(await modal.evaluate(el=>[el,el.querySelector('.form'),el.querySelector('.mcp-panel')].every(n=>n.scrollWidth<=n.clientWidth+1)),name);
+    await page.setViewportSize({width:1440,height:960});
+  };
   await page.click('#issue-token');
+  await checkPanel('mcp-token');
   await page.selectOption('#page-form select','write');
   let token;
   page.once('dialog',async d=>{token=d.defaultValue();await d.dismiss();});
@@ -31,12 +39,13 @@ try{
     return (await result.json()).data;
   };
   const projectId=(await invoke('/projects')).find(p=>p.name.includes('星港')).id;
-  const {previewId}=await invoke('/mcp/preview',{tasks:[{projectId,title:'浏览器预览'}]});
+  const {previewId}=await invoke('/mcp/preview',{tasks:[{projectId,title:'核对客户交付清单'}]});
   await page.click('[data-action=mcp]');
   await page.click('#editor summary');
-  await page.getByText('浏览器预览',{exact:true}).waitFor();
+  await page.getByText('核对客户交付清单',{exact:true}).waitFor();
   await page.click('[data-edit]');
-  await page.fill('#editor article input[name=title]','浏览器预览人工修订');
+  await checkPanel('mcp-approval');
+  await page.fill('#editor article input[name=title]','复核客户验收清单');
   assert.ok(await page.inputValue('#editor article select[name=assigneeId]'));
   page.once('dialog',d=>d.accept());
   await page.click('[data-approve]');
@@ -44,8 +53,10 @@ try{
   page.once('dialog',d=>d.accept());
   await page.click('#editor nav button:nth-child(2)');
   await page.locator('[data-history] article').first().waitFor();
+  await checkPanel('mcp-history');
   await page.click('#editor nav button:nth-child(3)');
   await page.fill('[data-setup] [name=folder]','/tmp/workspace');
+  await checkPanel('mcp-setup');
   assert.match(await page.inputValue('[data-setup] textarea'),/project_workspace/);
   for(const name of ['Claude Desktop','Cursor']){
     await page.selectOption('[data-setup] [name=client]',name);

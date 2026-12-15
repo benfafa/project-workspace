@@ -1,4 +1,4 @@
 # Use with compose.yaml and "up --no-build". For offline archives, load the image first.
 services:
   app:
-    image: ${WORKSPACE_IMAGE:-ghcr.io/benfafa/project-workspace:v0.2.0}
+    image: ${WORKSPACE_IMAGE:-ghcr.io/benfafa/project-workspace:v0.3.0}
