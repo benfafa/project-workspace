@@ -119,7 +119,7 @@ function shell(ctx,title,current) {
   return `<div class="app-shell ${compact?'compact':''}"><aside class="sidebar" id="navigation">
     <div class="brand">${logo}<div class="brand-copy"><div class="brand-title">${esc(settings?.workspaceName||'协作空间')}</div><span class="brand-sub">项目工作台</span></div></div>
     ${nav}<footer class="sidebar-foot"><div class="profile"><div class="avatar">${esc(user.name[0])}</div><div><div class="profile-name">${esc(user.name)}</div><div class="profile-role">${esc(user.roleName)} · ${esc(scopes[scope])}</div></div></div>
-    <div class="foot-links"><button class="link" data-action="password">修改密码</button><button id="logout" class="link" data-action="logout">退出登录</button></div></footer>
+    <div class="foot-links"><button class="link" data-action="mcp">MCP</button><button class="link" data-action="password">修改密码</button><button id="logout" class="link" data-action="logout">退出登录</button></div></footer>
     </aside><button class="nav-shade" aria-label="收起菜单" data-action="navigation"></button>
     <section class="workspace"><header class="topbar"><div class="breadcrumbs">
       <button class="rail-toggle icon-button" data-action="rail" aria-label="切换侧栏" aria-controls="navigation" aria-expanded="${!compact}">☰</button>
@@ -182,6 +182,7 @@ async function render() {
   ctx.root=root;
   Object.assign(ctx.actions,{
     refresh:render,password:()=>password(ctx),
+    mcp:async()=>{if(!locked)await (await import('./pages/mcp.js')).manageMcp(ctx);} ,
     rail:()=>{
       compact=app.querySelector('.app-shell').classList.toggle('compact');
       app.querySelector('.rail-toggle').setAttribute('aria-expanded',String(!compact));

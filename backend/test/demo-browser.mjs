@@ -16,6 +16,33 @@ try{
   await page.fill('#login-password',session.password);
   await page.click('#login-submit');
   await page.locator('.delivery').first().waitFor();
+  await page.click('[data-action=mcp]');
+  await page.click('#issue-token');
+  await page.selectOption('#page-form select','write');
+  let token;
+  page.once('dialog',async d=>{token=d.defaultValue();await d.dismiss();});
+  await page.click('#page-form [type=submit]');
+  await page.locator('#editor').waitFor({state:'hidden'});
+  assert.ok(token?.startsWith('pw_'));
+  const invoke=async(path,body)=>{
+    const result=await fetch(session.url+'/api/v1'+path,{method:body?'POST':'GET',
+      headers:{authorization:'Bearer '+token,...(body?{'content-type':'application/json'}:{})},body:JSON.stringify(body)});
+    assert.equal(result.status,200);
+    return (await result.json()).data;
+  };
+  const projectId=(await invoke('/projects')).find(p=>p.name.includes('星港')).id;
+  const {previewId}=await invoke('/mcp/preview',{tasks:[{projectId,title:'浏览器预览'}]});
+  await page.click('[data-action=mcp]');
+  await page.click('#editor summary');
+  await page.getByText('浏览器预览',{exact:true}).waitFor();
+  page.once('dialog',d=>d.accept());
+  await page.click('[data-approve]');
+  await page.getByText('已授权。请让 AI 在到期前确认提交。').waitFor();
+  page.once('dialog',d=>d.accept());
+  await page.click('[data-revoke]');
+  await page.getByText('已撤销',{exact:true}).waitFor();
+  assert.ok(previewId);
+  await page.click('#editor .close');
   assert.equal(await page.locator('.delivery').count(),3);
   await page.locator('a.delivery').filter({hasText:'星港 · 客户服务台'}).click();
   await page.locator('.project-pulse').waitFor();

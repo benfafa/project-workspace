@@ -265,6 +265,8 @@ function settingsPage(ctx,config) {
 }
 
 const auditLabels={
+  'mcp.issue':'签发 MCP 令牌','mcp.revoke':'撤销 MCP 令牌','mcp.read':'MCP 读取请求',
+  'mcp.preview':'AI 任务预览','mcp.approve':'人工授权批量任务','mcp.confirm':'AI 提交批量任务',
   'admin.bootstrap':'创建首位管理员','auth.failed':'登录失败','auth.login':'登录','auth.logout':'退出',
   'auth.change-password':'修改密码','account.create':'开通账号','account.update':'修改账号',
   'account.reset-password':'重置密码','member.create':'创建成员','member.update':'修改成员',
@@ -277,7 +279,7 @@ async function auditPage(ctx) {
   const pager=controls(page>1&&link(ctx.url({page:page-1}),'上一页'),'第 '+page+' 页',
     items.length>size&&link(ctx.url({page:page+1}),'下一页'));
   const rows=items.slice(0,size).map(item=>[
-    esc(fmtDateTime(item.at)),esc(item.actorName||'系统'),esc(auditLabels[item.action]||item.action),
+    esc(fmtDateTime(item.at)),esc(item.actorName||'系统')+(item.detail?.source==='mcp'?' · MCP':''),esc(auditLabels[item.action]||item.action),
     '<details class="org-log"><summary>'+esc(item.target)+'</summary><pre>'+esc(JSON.stringify(item.detail,null,2))+'</pre></details>'
   ]);
   return panel('操作审计',table(['操作时间','操作人','操作','对象与详情'],rows),pager);

@@ -211,7 +211,7 @@ test('隔离环境 · 新建到恢复',async t=>{
     const restoredApp=await createApp(restored);
     try{
       await assertMigrated(restored);
-      await restored.query('TRUNCATE sessions');
+      await restored.query('DELETE FROM sessions');
       const original=app;app=restoredApp;
       try{
         const request=client();await signIn(request,'worker');

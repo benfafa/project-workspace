@@ -16,25 +16,39 @@ async function password(){
 }
 async function main(){
   const [command,address,username]=process.argv.slice(2);
+  if(command==='list'||command==='revoke'){
+    const admin=await load();
+    if(!admin.cookie)throw Error('请先使用 login 建立网页登录会话');
+    console.log((await request(admin,command==='list'?'/mcp/tokens':'/mcp/revoke',command==='list'?'GET':'POST',command==='list'?undefined:{id:address})).data);
+    return;
+  }
   if(command==='logout'){
     const session=await load();
-    try{await request(session,'/auth/logout','POST',{});}
+    try{await request(session,session.token?'/mcp/revoke-self':'/auth/logout','POST',{});}
     catch(e){if(!e.message.startsWith('会话已失效'))throw e;}
     await unlink(file);
     return;
   }
-  if(command!=='login'||!address||!username)throw Error('用法 node mcp/auth.mjs login 服务根地址 登录名，或 node mcp/auth.mjs logout');
+  if(!['login','issue'].includes(command)||!address||!username)throw Error('用法 node mcp/auth.mjs issue 服务根地址 登录名 [read|write] [天数]，或 login、list、revoke ID、 node mcp/auth.mjs logout');
   const url=origin(address);
   const {data,cookie}=await request({url},'/auth/login','POST',{username,password:await password()});
   if(!cookie||!data.csrfToken)throw Error('登录失败，请先在网页完成首次改密');
-  const session={url,cookie,csrf:data.csrfToken};
+  let session={url,cookie,csrf:data.csrfToken};
+  if(command==='issue'){
+    const login=session;
+    try{
+      const {data:issued}=await request(login,'/mcp/tokens','POST',{scope:process.argv[5]||'read',days:Number(process.argv[6]||30)});
+      session={url,...issued};
+    }finally{await request(login,'/auth/logout','POST',{}).catch(()=>{});}
+  }
   try{
     await mkdir(dirname(file),{recursive:true,mode:0o700});
     await writeFile(file,JSON.stringify(session),{mode:0o600,flag:'wx'});
   }catch(e){
-    await request(session,'/auth/logout','POST',{}).catch(()=>{});
+    await request(session,session.token?'/mcp/revoke-self':'/auth/logout','POST',{}).catch(()=>{});
     throw Error(e.code==='EEXIST'?'会话文件已存在，请先 logout 或指定其他 WORKSPACE_MCP_SESSION':'无法保存会话');
   }
+  if(session.token)return console.log('已保存 MCP 令牌',session.id,session.scope,session.expiresAt);
   console.log('已连接',url,username,'，本机会话有效期最长 12 小时');
 }
 main().catch(e=>{console.error(e.message);process.exitCode=1;});

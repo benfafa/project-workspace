@@ -8,7 +8,9 @@ import {readFile} from 'node:fs/promises';
 import {Client} from '@modelcontextprotocol/sdk/client/index.js';
 import {StdioClientTransport} from '@modelcontextprotocol/sdk/client/stdio.js';
 import {demo} from '../backend/test/demo.mjs';
-import {origin} from './session.mjs';
+import {gateway} from './http.mjs';
+import {StreamableHTTPClientTransport} from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import {origin,request} from './session.mjs';
 
 test('MCP stdio · 隔离登录、只读、写入、权限和会话撤销',async t=>{
   assert.throws(()=>origin('http://example.org'));
@@ -18,10 +20,10 @@ test('MCP stdio · 隔离登录、只读、写入、权限和会话撤销',async
   const vars={WORKSPACE_MCP_SESSION:join(env.dir,'session.json')};
   async function auth(...args){
     const child=spawn(process.execPath,[join(dir,'auth.mjs'),...args],{env:vars,stdio:['pipe','ignore','inherit']});
-    child.stdin.end(args[0]==='login'?env.password:'');
+    child.stdin.end(args[0]==='issue'?env.password:'');
     assert.equal((await once(child,'exit'))[0],0);
   }
-  await auth('login',env.url,'partner');
+  await auth('issue',env.url,'partner','write');
   assert.ok(!(await readFile(vars.WORKSPACE_MCP_SESSION,'utf8')).includes(env.password));
   const connect=async flags=>{
     const client=new Client({name:'workspace-check',version:'1'});
@@ -31,10 +33,10 @@ test('MCP stdio · 隔离登录、只读、写入、权限和会话撤销',async
   };
   const ro=await connect([]);
   const readTools=(await ro.listTools()).tools;
-  assert.equal(readTools.length,8);
+  assert.equal(readTools.length,10);
   assert.ok(readTools.every(tool=>tool.annotations.readOnlyHint));
   const client=await connect(['--write']);
-  assert.equal((await client.listTools()).tools.length,13);
+  assert.equal((await client.listTools()).tools.length,17);
   async function call(name,args={},error=false){
     const res=await client.callTool({name,arguments:args});
     assert.equal(!!res.isError,error,error?'应拒绝该操作':res.content[0].text.slice(0,100));
@@ -61,6 +63,52 @@ test('MCP stdio · 隔离登录、只读、写入、权限和会话撤销',async
   assert.ok((await call('create_affair',{title:'整理笔记',startDate:'2026-12-15'})).id);
   assert.equal((await call('draft_hours',{taskId,workDate:new Date().toISOString().slice(0,10),hours:1,description:'联调'})).status,'draft');
   await call('list_notifications');
+  const session=JSON.parse(await readFile(vars.WORKSPACE_MCP_SESSION,'utf8'));
+  const tasks=['验收批量一','验收批量二'].map(title=>({title,projectId}));
+  const preview=await call('preview_tasks',{tasks});
+  const count=async()=> (await call('search_workspace',{q:'验收批量'})).total;
+  assert.equal(await count(),0);
+  await call('preview_tasks',{tasks:[tasks[0],{...tasks[1],projectId:crypto.randomUUID()}]},true);
+  assert.equal(await count(),0);
+  const confirm={previewId:preview.previewId,confirmed:true};
+  assert.match(await call('confirm_tasks',confirm,true),/409/);
+  await assert.rejects(request(session,'/mcp/approve','POST',{id:preview.previewId}),/403/);
+  const human=await request({url:env.url},'/auth/login','POST',{username:'partner',password:env.password});
+  const user={url:env.url,cookie:human.cookie,csrf:human.data.csrfToken};
+  assert.equal((await request(user,'/mcp/pending')).data[0].id,preview.previewId);
+  await request(user,'/mcp/approve','POST',{id:preview.previewId});
+  assert.equal((await call('confirm_tasks',confirm)).created.length,2);
+  assert.match(await call('confirm_tasks',confirm,true),/409/);
+  assert.equal(await count(),2);
+  const {cookie,data}=await request({url:env.url},'/auth/login','POST',{username:'demo',password:env.password});
+  const admin={url:env.url,cookie,csrf:data.csrfToken};
+  const audit=(await request(admin,'/admin/audit?limit=200')).data;
+  assert.ok(audit.some(e=>e.action==='task.create'&&e.detail.source==='mcp'&&e.detail.tokenId===session.id));
+  const form=new FormData();
+  form.append('file',new Blob(['交付日期为六月十五日']),'guide.md');
+  form.append('projectId',projectId);
+  const upload=await fetch(env.url+'/api/v1/documents',{method:'POST',headers:{cookie,'x-csrf-token':admin.csrf},body:form});
+  assert.equal(upload.status,200);
+  const doc=(await call('search_knowledge',{projectId,q:'六月十五日'})).items[0];
+  assert.equal((await call('read_document',{projectId,documentId:doc.id})).text,'交付日期为六月十五日');
+  const http=gateway(env.url,true);
+  http.listen(0,'127.0.0.1');
+  await once(http,'listening');
+  t.after(()=>http.close());
+  const address=new URL('http://127.0.0.1:'+http.address().port+'/mcp');
+  assert.equal((await fetch(address,{method:'POST'})).status,401);
+  const readonly=(await request(admin,'/mcp/tokens','POST',{})).data;
+  const headers={authorization:'Bearer '+readonly.token};
+  assert.equal((await fetch(address,{method:'POST',headers:{...headers,origin:'https://example.org'}})).status,403);
+  const remote=new Client({name:'remote',version:'1'});
+  await remote.connect(new StreamableHTTPClientTransport(address,{requestInit:{headers}}));
+  t.after(()=>remote.close());
+  assert.equal((await remote.listTools()).tools.length,10);
+  assert.ok(!(await remote.callTool({name:'list_projects',arguments:{}})).isError);
+  await assert.rejects(request({...readonly,url:env.url},'/tasks','POST',tasks[0]),/403/);
+  await assert.rejects(request(session,'/mcp/tokens','POST',{}),/403/);
+  await request(admin,'/mcp/revoke','POST',{id:readonly.id});
+  assert.equal((await fetch(address,{method:'POST',headers})).status,401);
   await auth('logout');
   assert.match(await call('workspace_overview',{},true),/会话已失效/);
 });

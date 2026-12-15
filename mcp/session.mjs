@@ -26,14 +26,22 @@ export async function request(session,path,method='GET',body){
   try{
     res=await fetch(origin(session.url)+'/api/v1'+path,{
       method,redirect:'error',signal:AbortSignal.timeout(15000),
-      headers:{accept:'application/json',...(session.cookie?{cookie:session.cookie,'x-csrf-token':session.csrf}:{}),
+      headers:{accept:'application/json',...(session.token?{authorization:'Bearer '+session.token}:{}),...(session.cookie?{cookie:session.cookie,'x-csrf-token':session.csrf}:{}),
         ...(body?{'content-type':'application/json'}:{})},
       body:body?JSON.stringify(body):undefined
     });
   }catch{throw Error('工作台连接失败。写操作结果可能未知，请先查询记录，勿自动重试。');}
+  if(res.ok&&path.endsWith('/download')){
+    if(Number(res.headers.get('content-length'))>524288)throw Error('文本超过 512 KiB');
+    const bytes=await res.arrayBuffer();
+    if(bytes.byteLength>524288)throw Error('文本超过 512 KiB');
+    const data=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+    if(data.includes('\0'))throw Error('不支持二进制文件');
+    return {data};
+  }
   const result=await res.json().catch(()=>null);
   if(!res.ok||!result||result.code!==200){
-    if(res.status===401&&session.cookie)throw Error('会话已失效，请在本机重新登录并重启 MCP');
+    if(res.status===401&&(session.cookie||session.token))throw Error('会话已失效，请在本机重新登录并重启 MCP');
     throw Error('HTTP '+res.status+' '+(result?.message||'工作台响应异常'));
   }
   return {data:result.data,cookie:res.headers.get('set-cookie')?.split(';')[0]};

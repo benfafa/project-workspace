@@ -1,3 +1,4 @@
+import { permitted,registerMcp } from './mcp.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import type { Pool, PoolClient } from 'pg';
@@ -74,7 +75,7 @@ export async function createAdmin(pool: Pool, username: string, password: string
 const sessionSQL = `
   SELECT a.id,a.username,a.must_change_password AS "mustChangePassword",m.id AS "memberId",m.name,m.email,
          m.department_id AS "departmentId",d.name AS "departmentName",r.code AS "roleCode",r.name AS "roleName",
-         r.data_scope AS scope,s.csrf_token AS "csrfToken",
+         CASE WHEN s.mcp_scope IS NOT NULL THEN s.id END AS "mcpId",s.mcp_scope AS "mcpScope",r.data_scope AS scope,s.csrf_token AS "csrfToken",
          ARRAY(SELECT p.permission_key FROM role_permissions p WHERE p.role_code=r.code ORDER BY 1) AS actions,
          ARRAY(SELECT n.key FROM role_menus rm JOIN menus n ON n.key=rm.menu_key
                WHERE rm.role_code=r.code AND n.enabled ORDER BY n.sort_order,n.key) AS menus
@@ -96,10 +97,20 @@ function cookie(token: string) {
 }
 
 export async function authenticate(pool: Pool, request: FastifyRequest): Promise<Actor> {
-  const hash = sessionDigest(request);
+  const bearer=request.headers.authorization?.match(/^Bearer (pw_[\w-]{43})$/)?.[1];
+  const hash = bearer?digest(bearer):sessionDigest(request);
   if (!hash) fail(401,'请先登录');
   const {rows:[actor]} = await pool.query<Actor>(sessionSQL,[hash]);
   if (!actor) fail(401,'登录已失效，请重新登录');
+  if(Boolean(actor.mcpScope)!==Boolean(bearer))fail(401,'凭据类型不匹配');
+  if(actor.mcpScope){
+    const route=(request.routeOptions.url||'').slice(prefix.length);
+    if(actor.mustChangePassword||!permitted(actor.mcpScope,request.method,route))fail(403,'MCP 令牌无此权限');
+    if(request.method==='GET'&&route!=='/mcp/access')await audit(pool,actor,'mcp.read',route);
+    return actor;
+  }
+  delete actor.mcpId;
+  delete actor.mcpScope;
   if (!['GET','HEAD','OPTIONS'].includes(request.method) && request.headers['x-csrf-token'] !== actor.csrfToken) {
     fail(403,'请求校验失败，请刷新页面重试');
   }
@@ -109,7 +120,7 @@ export async function authenticate(pool: Pool, request: FastifyRequest): Promise
 }
 
 async function profile(db: Pool | PoolClient, actor: Actor) {
-  const {actions,menus,csrfToken,scope,...user} = actor;
+  const {actions,menus,csrfToken,scope,mcpId,mcpScope,...user} = actor;
   if (user.mustChangePassword) return {user,actions:[],menus:[],csrfToken,scope};
   return {user,actions,menus,csrfToken,scope,...await publicConfig(db)};
 }
@@ -127,6 +138,7 @@ export async function issueSession(db: PoolClient, req: FastifyRequest, id: stri
 }
 
 export async function registerIdentity(app: FastifyInstance, pool: Pool) {
+  registerMcp(app,pool);
   const failures = new Map<string,{count:number,expires:number}>();
   app.post(prefix+'/auth/login', async (req,reply) => {
     const input = asObject(req.body);
